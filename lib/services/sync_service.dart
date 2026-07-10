@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:hisabati/controllers/dialog_helper.dart';
+import 'package:hisabati/services/google_sheets_service.dart';
 import '../controllers/entries_controller.dart';
 import '../models/entry_model.dart';
 import 'database_service.dart';
@@ -11,10 +13,76 @@ enum SyncState { synced, syncing, pending, error, offline }
 class SyncService {
   final DatabaseService _db;
   final GoogleDriveService _drive;
+  final GoogleSheetsService _sheet;
   final ConnectivityService _connectivity;
 
-  SyncService(this._db, this._drive, this._connectivity);
+  SyncService(this._db, this._drive,this._sheet, this._connectivity);
+   Future<void> syncNewEntries(String userId) async{
+      final newPendingEntries = await _db.getNewPendingEntries(userId);
+      if(newPendingEntries.isEmpty) return;
+      try{
 
+      for(var e in newPendingEntries){
+        var rowNumber = await _sheet.appendRow(e.toList());
+        if(rowNumber == null ) throw Exception("error");
+        await _db.markAsSynced(userId, e.id,rowNumber:rowNumber);
+      }
+      return ;
+      
+      }catch(e){
+        rethrow;
+      }
+      
+
+  }
+   Future<void> syncEditEntries(String userId) async{
+      final entries = await _db.getEditPendingEntries(userId);
+      if(entries.isEmpty) return ;
+      try{
+
+      for(var e in entries){
+      
+        await _sheet.updateRowStatus(e.rowNumber,0);
+         var rowNumber = await _sheet.appendRow(e.toList());
+         if(rowNumber == null ) throw Exception("error");
+        await _db.markAsSynced(userId, e.id,rowNumber:rowNumber);
+
+      }
+      return ;
+      }catch(e) {rethrow;}
+  }
+   Future<void> syncDeleteEntries(String userId) async{
+      final entries = await _db.getDeletedEntries(userId);
+
+      if(entries.isEmpty) return;
+      try{
+
+      for(var e in entries){
+        await _sheet.updateRowStatus(e.rowNumber,-1);
+        await _db.softDeleteEntry(userId, e.id);
+
+      }
+      return ;
+      }catch(e){
+        rethrow;
+      }
+      
+
+  }
+  Future<bool> restoreBackup(String userId) async {
+    try{
+
+      var entries = await _sheet.fetchActiveRows();
+      if(entries == null) return true;
+      await _db.clearUserData(userId);
+      for(var e in entries){
+        await _db.insertEntry(userId, e.copyWith(syncStatus: 0));
+      }
+      return true;
+    }catch(e){
+      return false;
+    }
+  }
   Future<SyncResult> syncNow(String userId) async {
     if (!_connectivity.isOnline) {
       return SyncResult(
@@ -22,11 +90,30 @@ class SyncService {
         message: 'لا يوجد اتصال بالإنترنت',
       );
     }
+    try{
+      
+       await syncEditEntries(userId);
+       await syncDeleteEntries(userId);
+       await syncNewEntries(userId);
+      // await restoreBackup(userId);
+     return SyncResult(
+          state: SyncState.synced,
+          message: 'تمت اnnnnنجاح',
+        );
+      }catch(e){
+        return SyncResult(
+              state: SyncState.error,
+              message: 'error sync$e',
+            );
 
+      }
+    
+/*
     try {
       // 1. جلب التغييرات المحلية المعلقة والمحذوفة
       final pendingEntries = await _db.getPendingEntries(userId);
       final deletedEntries = await _db.getDeletedEntries(userId);
+      final editPendingEntries = await _db.getEditPendingEntries(userId);
 
       // جلب كل القيود لمعرفة ما إذا كان التطبيق "جديداً" (فارغاً)
       final allLocalEntries = await _db.getEntries(userId);
@@ -35,6 +122,8 @@ class SyncService {
       // 2. تنزيل بيانات السحابة
       final cloudEntriesResult = await _drive.downloadEntries();
 
+ 
+        showMsgDialog(message: pendingEntries.first.syncStatus.toString());
       if (cloudEntriesResult == null) {
         // خطأ في التنزيل
         if (pendingEntries.isNotEmpty && !isAppCompletelyNew) {
@@ -143,6 +232,7 @@ class SyncService {
         message: 'خطأ في المزامنة، بياناتك المحلية سليمة',
       );
     }
+    */
   }
 
   List<EntryModel> _mergeEntries(

@@ -15,6 +15,7 @@ class SettingsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authController = Get.find<AuthController>();
+    final syncController = Get.find<SyncController>();
     final themeController = Get.find<ThemeController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -98,6 +99,8 @@ class SettingsView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // ===== قسم النسخ الاحتياطي =====
+
                     // ===== بيانات المستخدم =====
                     _buildSectionHeader(
                         'بيانات المستخدم', Icons.person_rounded, isDark),
@@ -184,6 +187,34 @@ class SettingsView extends StatelessWidget {
                         ),
                       );
                     }),
+
+                    const SizedBox(height: 24),
+                    _buildSectionHeader(
+                        'النسخ الاحتياطي', Icons.backup_rounded, isDark),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.darkCard : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: isDark ? null : AppShadows.cardShadow,
+                        border: isDark
+                            ? Border.all(color: AppColors.darkDivider)
+                            : null,
+                      ),
+                      child: Column(
+                        children: [
+                          _buildActionTile(
+                            icon: Icons.cloud_download_rounded,
+                            title: 'استعادة السحابة',
+                            subtitle: 'استبدال البيانات المحلية ببيانات السحابة الأخيرة',
+                            color: AppColors.primaryMedium,
+                            isDark: isDark,
+                            onTap: () => syncController.restoreBackup(authController.user.value!.uid),
+                          ),
+                        ],
+                      ),
+                    ),
 
                     const SizedBox(height: 24),
 
@@ -527,6 +558,74 @@ class SettingsView extends StatelessWidget {
     );
   }
 
+  void _confirmCloudRestore(BuildContext context, bool isDark) {
+    showDialog(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: ui.TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: isDark ? AppColors.darkCard : Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.warning_amber_rounded,
+                    color: Colors.orange, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'تحذير: استعادة البيانات',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: isDark ? AppColors.darkTextPrimary : null,
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'سيتم حذف جميع البيانات الحالية المخزنة محلياً على هذا الجهاز واستبدالها بالنسخة المرفوعة على السحابة.\n\nهل أنت متأكد من الاستمرار؟',
+            style: TextStyle(
+              fontSize: 14,
+              color: isDark ? AppColors.darkTextSecondary : null,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                'إلغاء',
+                style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.mediumGray),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                await _restoreFromCloud();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('استعادة واستبدال', style: TextStyle()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _confirmDeleteLocalData(BuildContext context, bool isDark) {
     showDialog(
       context: context,
@@ -731,6 +830,32 @@ class SettingsView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  // الدالة المعلقة الخاصة باستعادة البيانات من السحابة
+  Future<void> _restoreFromCloud() async {
+    try {
+      // TODO: اكتب منطق الاستعادة من السحابة هنا
+      // مثال:
+      // final syncController = Get.find<SyncController>();
+      // final success = await syncController.restoreData();
+      
+      bool isSuccess = true; // غيّرها حسب النتيجة الفعلية للعملية
+
+      if (isSuccess) {
+        showMsgDialog(
+            message: 'تم استعادة البيانات من السحابة بنجاح واستبدالها محلياً', 
+            type: MsgType.success);
+      } else {
+        showMsgDialog(
+            message: 'فشل في استعادة البيانات من السحابة', 
+            type: MsgType.error);
+      }
+    } catch (e) {
+      showMsgDialog(
+          message: 'حدث خطأ أثناء عملية الاستعادة: $e', 
+          type: MsgType.error);
+    }
   }
 
   Future<void> _deleteLocalData() async {

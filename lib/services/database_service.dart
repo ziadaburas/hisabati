@@ -25,7 +25,7 @@ class DatabaseService {
     final path = join(dbPath, 'hisabati.db');
     return await openDatabase(
       path,
-      version: 1,
+      version: 2, // تم الرفع إلى الإصدار 2 لدعم التحديث
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -37,6 +37,8 @@ class DatabaseService {
             customerName TEXT DEFAULT '',
             createdAt TEXT NOT NULL,
             syncStatus INTEGER DEFAULT 1,
+            isActive INTEGER DEFAULT 1,
+            rowNumber INTEGER DEFAULT 0, -- تمت الإضافة هنا كـ int بقيمة افتراضية 0
             userId TEXT NOT NULL
           )
         ''');
@@ -44,6 +46,12 @@ class DatabaseService {
             'CREATE INDEX idx_userId ON $_tableName (userId)');
         await db.execute(
             'CREATE INDEX idx_syncStatus ON $_tableName (syncStatus)');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        // تحديث قاعدة البيانات في الأجهزة الحالية وإضافة العمود الجديد بدون فقدان البيانات القديمة
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE $_tableName ADD COLUMN rowNumber INTEGER DEFAULT 0');
+        }
       },
     );
   }
@@ -112,6 +120,25 @@ class DatabaseService {
     );
     return maps.map((m) => EntryModel.fromMap(m)).toList();
   }
+  Future<List<EntryModel>> getNewPendingEntries(String userId) async {
+    final db = await database;
+    final maps = await db.query(
+      _tableName,
+      where: 'userId = ? AND syncStatus = ? AND rowNumber = ?',
+      whereArgs: [userId, 1, 0],
+    );
+    return maps.map((m) => EntryModel.fromMap(m)).toList();
+  }
+  Future<List<EntryModel>> getEditPendingEntries(String userId) async {
+    final db = await database;
+    final maps = await db.query(
+      _tableName,
+      where: 'userId = ? AND syncStatus = ? AND rowNumber != ?',
+      whereArgs: [userId, 1, 0],
+    );
+    
+    return maps.map((m) => EntryModel.fromMap(m)).toList();
+  }
 
   // Get deleted entries (pending deletion from cloud)
   Future<List<EntryModel>> getDeletedEntries(String userId) async {
@@ -125,18 +152,22 @@ class DatabaseService {
   }
 
   // Mark entry as synced
-  Future<void> markAsSynced(String userId, String entryId) async {
+  // ملاحظة مهمة: عند استدعاء هذه الدالة مستقبلاً، يمكنك إضافة خيار لتحديث رقم السطر rowNumber أيضاً
+  Future<void> markAsSynced(String userId, String entryId, {int? rowNumber}) async {
     final db = await database;
+    final updates = <String, dynamic>{'syncStatus': 0};
+    if (rowNumber != null) {
+      updates['rowNumber'] = rowNumber;
+    }
     await db.update(
       _tableName,
-      {'syncStatus': 0},
+      updates,
       where: 'id = ? AND userId = ?',
       whereArgs: [entryId, userId],
     );
   }
 
   // Replace all entries (after full sync from cloud)
-  // في ملف database_service.dart قم بتحديث الدالة لتصبح هكذا:
   Future<void> replaceAllEntries(String userId, List<EntryModel> cloudEntries) async {
     final db = await database;
     

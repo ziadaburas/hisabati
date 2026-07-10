@@ -103,6 +103,7 @@ class EntriesController extends GetxController {
       );
       await _db.insertEntry(userId, newEntry);
       await loadEntries(userId);
+
       _notifySyncNeeded(userId);
       return true;
     } catch (e) {

@@ -9,9 +9,8 @@ class AuthService {
       'email',
       'https://www.googleapis.com/auth/drive.file',
       'https://www.googleapis.com/auth/drive.appdata',
+      'https://www.googleapis.com/auth/spreadsheets', // للتعامل مع أسطر الجدول
     ],
-    // serverClientId:
-    //     "593710680326-6lqf2504juvqrru6ebquhp1ul076d4sj.apps.googleusercontent.com",
   );
 
   User? get currentUser => _auth.currentUser;

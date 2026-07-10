@@ -8,7 +8,7 @@ class GoogleDriveService {
   static const String _appDataFolder = 'appDataFolder';
 
   String? _accessToken;
-
+  String get acc => _accessToken.toString();
   void setAccessToken(String token) {
     _accessToken = token;
   }

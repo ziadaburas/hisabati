@@ -6,6 +6,8 @@ import 'auth_controller.dart';
 import 'entries_controller.dart';
 
 class AddEntryController extends GetxController {
+  AddEntryController({this.editEntry, this.presetCustomerName});
+  final String? presetCustomerName; // سطر زيادة لحفظ الاسم الممرر
   final formKey = GlobalKey<FormState>();
   final amountController = TextEditingController();
   final noteController = TextEditingController();
@@ -26,11 +28,15 @@ class AddEntryController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    
-    // إعطاء القيم الأولية للمصفوفات عند فتح الصفحة
+    if (editEntry != null) {
+      initForEdit(editEntry);
+    } else if (presetCustomerName != null) {
+      initForCustomer(presetCustomerName!);
+    }
+    Future.microtask(() {
     filteredCustomers.assignAll(customerSuggestions);
     filteredNotes.assignAll(noteSuggestions);
-
+  });
     
   }
 
@@ -91,7 +97,7 @@ class AddEntryController extends GetxController {
 
   
 
-  Future<bool> saveEntry() async {
+  Future<bool> saveEntry(EntryModel? e) async {
     if (!formKey.currentState!.validate()) return false;
     if(
     noteController.value.text.isEmpty ||
@@ -107,7 +113,7 @@ class AddEntryController extends GetxController {
     final entriesController = Get.find<EntriesController>();
     final userId = authController.user.value!.uid;
 
-    final entry = EntryModel(
+    var entry =  EntryModel(
       id: isEditing ? editEntry!.id : '',
       amount: int.parse(amountController.text),
       isCredit: isCredit.value,
@@ -115,6 +121,16 @@ class AddEntryController extends GetxController {
       note: noteController.text.trim(),
       customerName: customerController.text.trim(),
     );
+    if(e != null){
+      entry =  e.copyWith(
+      id: isEditing ? editEntry!.id : '',
+      amount: int.parse(amountController.text),
+      isCredit: isCredit.value,
+      date: selectedDate.value,
+      note: noteController.text.trim(),
+      customerName: customerController.text.trim(),
+    );
+    }
 
     bool success;
     if (isEditing) {

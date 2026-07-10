@@ -102,7 +102,7 @@ Future<bool> showConfirmDialog({
   return result ?? false;
 }
 
-Future<void> showMsgDialog({required String message, MsgType type = MsgType.msg}) async{
+Future<void> showMsgDialog({required dynamic message, MsgType type = MsgType.msg}) async{
   await Future.delayed(const Duration(milliseconds: 1));
   // تحديد الخصائص ديناميكياً بناءً على نوع الرسالة
   final (icon, baseColor, titleText, gradientColors) = switch (type) {

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:hisabati/controllers/dialog_helper.dart';
 import '../controllers/entries_controller.dart';
+import '../services/google_sheets_service.dart';
 import '../services/sync_service.dart';
 import '../services/database_service.dart';
 import '../services/google_drive_service.dart';
@@ -10,6 +12,8 @@ import '../services/connectivity_service.dart';
 class SyncController extends GetxController {
   final DatabaseService _db = DatabaseService();
   final GoogleDriveService driveService = GoogleDriveService();
+  GoogleSheetsService sheetsService = GoogleSheetsService();
+         
   final ConnectivityService _connectivity = ConnectivityService();
 
   late final SyncService _syncService;
@@ -25,7 +29,7 @@ class SyncController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _syncService = SyncService(_db, driveService, _connectivity);
+    _syncService = SyncService(_db, driveService,sheetsService, _connectivity);
     _connectivity.init();
 
     // الاستماع لتغييرات الاتصال
@@ -48,6 +52,7 @@ class SyncController extends GetxController {
   void setAccessToken(String? token) {
     if (token != null) {
       driveService.setAccessToken(token);
+      sheetsService.setAccessToken(token);
     }
   }
 
@@ -163,6 +168,47 @@ class SyncController extends GetxController {
       rethrow;
     }
   }
+  void restoreBackup(String userId) async {
+  await showConfirmDialog(
+    message: 'تحذير: سيتم حذف جميع البيانات المحلية واستبدالها بالسحابة. هل تريد الاستمرار؟', 
+    onConfirm: () async {
+      hideDialog(); // إغلاق نافذة التأكيد
+      
+      showLoadingDialog(
+        message: "جاري استعادة البيانات من السحابة...",
+        buttonText: "إلغاء",
+      );
+
+      bool isSuccess = false;
+
+      try {
+        // تنفيذ عملية الاستعادة
+        isSuccess = await _syncService.restoreBackup(userId);
+      } catch (e) {
+        isSuccess = false;
+        print("حدث خطأ أثناء الاستعادة: $e");
+      } finally {
+        hideDialog(); // 1. إغلاق الـ Loading أولاً
+        
+        Get.find<EntriesController>().loadEntries(userId); 
+        
+      }
+
+      // 3. عرض رسالة النتيجة للمستخدم بعد تحديث الواجهة في الخلفية
+      if (isSuccess) {
+        showMsgDialog(
+          message: "تم استعادة البيانات السحابية واستبدالها بنجاح.",
+          type: MsgType.success,
+        );
+      } else {
+        showMsgDialog(
+          message: "فشل في استعادة البيانات، يرجى المحاولة لاحقاً.",
+          type: MsgType.error,
+        );
+      }
+    },
+  );
+}
 
   void reset() {
     _currentUserId = null;

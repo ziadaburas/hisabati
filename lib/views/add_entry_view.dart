@@ -19,12 +19,12 @@ class AddEntryView extends StatelessWidget {
   Widget build(BuildContext context) {
     isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final controller = Get.put(AddEntryController());
-    if (editEntry != null) {
-      controller.initForEdit(editEntry);
-    } else if (presetCustomerName != null) {
-      controller.initForCustomer(presetCustomerName!);
-    }
+    final controller = Get.put(AddEntryController(editEntry: editEntry,presetCustomerName: presetCustomerName));
+    // if (editEntry != null) {
+    //   controller.initForEdit(editEntry);
+    // } else if (presetCustomerName != null) {
+    //   controller.initForCustomer(presetCustomerName!);
+    // }
 
     return Directionality(
       textDirection: ui.TextDirection.rtl,
@@ -262,7 +262,7 @@ class AddEntryView extends StatelessWidget {
                                   ? null
                                   : () async {
                                       final success =
-                                          await controller.saveEntry();
+                                          await controller.saveEntry(editEntry);
                                       if (success) {
                                         Get.back();
                                         

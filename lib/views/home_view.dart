@@ -21,8 +21,8 @@ class HomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final homeController = Get.find<HomeController>();
-    final authController = Get.find<AuthController>();
     final entriesController = Get.find<EntriesController>();
+    final authController = Get.find<AuthController>();
     final syncController = Get.find<SyncController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hisabati/controllers/dialog_helper.dart';
+import 'package:hisabati/services/auth_service.dart';
 import '../models/entry_model.dart';
-import 'auth_controller.dart';
 import 'entries_controller.dart';
 
 class AddEntryController extends GetxController {
@@ -100,8 +100,8 @@ class AddEntryController extends GetxController {
   Future<bool> saveEntry(EntryModel? e) async {
     if (!formKey.currentState!.validate()) return false;
     if(
-    noteController.value.text.isEmpty ||
-    customerController.text.isEmpty
+      noteController.value.text.isEmpty ||
+      customerController.text.isEmpty
     ){
       showMsgDialog(message: "يرجى تعبئة كل الحقول",type: MsgType.error);
       return false;
@@ -109,9 +109,8 @@ class AddEntryController extends GetxController {
     
     isSaving.value = true;
 
-    final authController = Get.find<AuthController>();
     final entriesController = Get.find<EntriesController>();
-    final userId = authController.user.value!.uid;
+    final userId = Get.find<AuthService>().user.value!.uid;
 
     var entry =  EntryModel(
       id: isEditing ? editEntry!.id : '',

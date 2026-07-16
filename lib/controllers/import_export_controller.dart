@@ -5,8 +5,10 @@ import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import '../models/entry_model.dart';
+import '../services/auth_service.dart';
 import '../services/excel_service.dart';
-import 'auth_controller.dart';
+
+
 import 'dialog_helper.dart';
 import 'entries_controller.dart';
 
@@ -161,11 +163,10 @@ class ImportExportController extends GetxController {
       }
 
       // أضف القيود إلى قاعدة البيانات
-      final authController = Get.find<AuthController>();
       final entriesController = Get.find<EntriesController>();
-      final userId = authController.user.value?.uid;
+      final userId = Get.find<AuthService>().user.value!.uid;
 
-      if (userId == null) {
+      if (Get.find<AuthService>().isLoggedIn) {
         
         showMsgDialog(message: 'يجب تسجيل الدخول أولاً',type: MsgType.error);
         isImporting.value = false;

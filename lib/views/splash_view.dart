@@ -1,76 +1,11 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../controllers/auth_controller.dart';
+import '../controllers/splash_controller.dart';
 import '../theme/app_theme.dart';
-import 'home_view.dart';
-import 'login_view.dart';
 
-class SplashView extends StatefulWidget {
+class SplashView extends GetView<SplashController> {
   const SplashView({super.key});
-
-  @override
-  State<SplashView> createState() => _SplashViewState();
-}
-
-class _SplashViewState extends State<SplashView>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-  late Animation<double> _scaleAnim;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-
-    _fadeAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.0, 0.6, curve: Curves.easeIn),
-      ),
-    );
-
-    _scaleAnim = Tween<double>(begin: 0.7, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.0, 0.7, curve: Curves.elasticOut),
-      ),
-    );
-
-    _animController.forward();
-    _checkAuthAndNavigate();
-  }
-
-  Future<void> _checkAuthAndNavigate() async {
-    final authController = Get.find<AuthController>();
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    while (!authController.isInitialCheckDone.value) {
-      await Future.delayed(const Duration(milliseconds: 100));
-    }
-
-    if (!mounted) return;
-
-    if (authController.isLoggedIn) {
-      Get.off(() => const HomeView(), transition: Transition.fadeIn);
-      Future.delayed(const Duration(milliseconds: 1), () {
-        authController.initAfterLogin();
-      });
-    } else {
-      Get.off(() => const LoginView(), transition: Transition.fadeIn);
-    }
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,12 +61,12 @@ class _SplashViewState extends State<SplashView>
                     const Spacer(flex: 3),
                     // Logo + Name
                     AnimatedBuilder(
-                      animation: _animController,
+                      animation: controller.animController,
                       builder: (context, child) {
                         return Opacity(
-                          opacity: _fadeAnim.value,
+                          opacity: controller.fadeAnim.value,
                           child: Transform.scale(
-                            scale: _scaleAnim.value,
+                            scale: controller.scaleAnim.value,
                             child: child,
                           ),
                         );
@@ -199,9 +134,10 @@ class _SplashViewState extends State<SplashView>
                     const Spacer(flex: 3),
                     // Loading indicator
                     AnimatedBuilder(
-                      animation: _animController,
+                      animation: controller.animController,
                       builder: (context, child) {
-                        return Opacity(opacity: _fadeAnim.value, child: child);
+                        return Opacity(
+                            opacity: controller.fadeAnim.value, child: child);
                       },
                       child: Column(
                         children: [

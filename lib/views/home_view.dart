@@ -2,10 +2,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import '../controllers/auth_controller.dart';
+import 'package:hisabati/services/sync_service.dart';
 import '../controllers/entries_controller.dart';
 import '../controllers/home_controller.dart';
-import '../controllers/sync_controller.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bar.dart';
 import '../widgets/app_drawer.dart';
@@ -22,10 +22,9 @@ class HomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final homeController = Get.find<HomeController>();
     final entriesController = Get.find<EntriesController>();
-    final authController = Get.find<AuthController>();
-    final syncController = Get.find<SyncController>();
+    final syncController = Get.find<SyncService>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final user = Get.find<AuthService>().user.value!;
     return WillPopScope(
       onWillPop: () async {
         final shouldExit = await _showExitConfirmDialog(context);
@@ -50,7 +49,6 @@ class HomeView extends StatelessWidget {
                     // تأكد من استدعاء الكنترولرز هنا
 
                     Obx(() {
-                      final user = authController.user.value;
                       final isSyncingData = syncController.isSyncing.value;
 
                       return CustomAppBar(
@@ -88,7 +86,7 @@ class HomeView extends StatelessWidget {
                           // بدلاً من onSyncPressed
                           final userId = user?.uid;
                           if (userId != null) {
-                            authController.refreshToken().then((_) {
+                          Get.find<AuthService>().refreshToken().then((_) {
                               syncController.syncNow(userId);
                             });
                           }

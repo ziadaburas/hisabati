@@ -214,7 +214,7 @@ class CardEntryTile extends StatelessWidget {
                             size: 12, color: subtitleColor),
                         const SizedBox(width: 4),
                         Text(
-                          entry.date.toString().split(" ").first + entry.syncStatus.toString(),
+                          entry.date.toString().split(" ").first,
                           style: TextStyle(
                             fontSize: 12,
                             color: subtitleColor,
@@ -227,7 +227,7 @@ class CardEntryTile extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              entry.note+ entry.rowNumber.toString(),
+                              entry.note,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: subtitleColor,

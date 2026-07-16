@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../controllers/dialog_helper.dart';
-import '/controllers/sync_controller.dart';
-import '../controllers/auth_controller.dart';
+import '../controllers/login_controller.dart'; // استيراد المتحكم الجديد
 import '../theme/app_theme.dart';
-import 'home_view.dart';
 
-class LoginView extends GetView<AuthController> {
+// تغيير النوع إلى LoginController
+class LoginView extends GetView<LoginController> {
   const LoginView({super.key});
 
   @override
@@ -29,7 +27,7 @@ class LoginView extends GetView<AuthController> {
         child: SafeArea(
           child: Stack(
             children: [
-              // Decorative circles
+              // الدوائر الزخرفية
               Positioned(
                 top: -40,
                 right: -40,
@@ -54,11 +52,11 @@ class LoginView extends GetView<AuthController> {
                   ),
                 ),
               ),
-              // Main Content
+              // المحتوى الرئيسي
               Column(
                 children: [
                   const Spacer(flex: 2),
-                  // Logo
+                  // الشعار (Logo)
                   Container(
                     width: 120,
                     height: 120,
@@ -111,7 +109,7 @@ class LoginView extends GetView<AuthController> {
                     ),
                   ),
                   const Spacer(flex: 2),
-                  // Features
+                  // المميزات (Features)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 36),
                     child: Column(
@@ -127,7 +125,7 @@ class LoginView extends GetView<AuthController> {
                     ),
                   ),
                   const Spacer(flex: 2),
-                  // Sign In Button
+                  // زر تسجيل الدخول
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 36),
                     child: Obx(() {
@@ -145,9 +143,10 @@ class LoginView extends GetView<AuthController> {
                           ],
                         ),
                         child: ElevatedButton(
+                          // استدعاء الدالة من المتحكم الجديد
                           onPressed: controller.isSigningIn.value
                               ? null
-                              : () => _handleSignIn(),
+                              : () => controller.handleSignIn(),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: AppColors.primaryDark,
@@ -213,6 +212,7 @@ class LoginView extends GetView<AuthController> {
     );
   }
 
+  // دالة بناء الواجهة الفرعية للميزات (يمكن تركها هنا لأنها تخص رسم الـ UI فقط)
   Widget _buildFeatureRow(IconData icon, String text) {
     return Row(
       children: [
@@ -241,24 +241,5 @@ class LoginView extends GetView<AuthController> {
             color: AppColors.primaryLight.withOpacity(0.6), size: 16),
       ],
     );
-  }
-
-  Future<void> _handleSignIn() async {
-    final success = await controller.signInWithGoogle();
-
-    if (success) {
-      Get.offAll(() => const HomeView());
-      var authController = Get.find<AuthController>();
-      var syncController = Get.find<SyncController>();
-      final userId = authController.user.value?.uid;
-      if (userId != null) {
-        authController.refreshToken().then((_) {
-          syncController.syncNow(userId);
-        });
-      }
-    } else if (controller.error.value.isNotEmpty) {
-      
-      showMsgDialog(message: 'فشل تسجيل الدخول: ${controller.error.value}',type: MsgType.error);
-    }
   }
 }

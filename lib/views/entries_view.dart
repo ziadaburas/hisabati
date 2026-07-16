@@ -2,9 +2,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import '../controllers/auth_controller.dart';
 import '../controllers/entries_controller.dart';
 import '../models/entry_model.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/card_entry.dart';
 import 'add_entry_view.dart';
@@ -19,7 +19,6 @@ class EntriesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entriesController = Get.find<EntriesController>();
-    final authController = Get.find<AuthController>();
     isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Directionality(
@@ -40,7 +39,7 @@ class EntriesView extends StatelessWidget {
         return RefreshIndicator(
           color: AppColors.primaryMedium,
           onRefresh: () async {
-            final userId = authController.user.value?.uid;
+            final userId = Get.find<AuthService>().user.value!.uid;
             if (userId != null) {
               await entriesController.loadEntries(userId);
             }

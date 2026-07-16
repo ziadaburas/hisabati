@@ -1,29 +1,22 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../controllers/auth_controller.dart';
-import '../controllers/dialog_helper.dart';
-import '../controllers/entries_controller.dart';
-import '../controllers/sync_controller.dart';
-import '../controllers/theme_controller.dart';
-import '../services/database_service.dart';
+
+import '../controllers/settings_controller.dart'; // المتحكم الجديد
 import '../theme/app_theme.dart';
 
-class SettingsView extends StatelessWidget {
+// جعلنا الشاشة ترث من SettingsController
+class SettingsView extends GetView<SettingsController> {
   const SettingsView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final authController = Get.find<AuthController>();
-    final syncController = Get.find<SyncController>();
-    final themeController = Get.find<ThemeController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Directionality(
       textDirection: ui.TextDirection.rtl,
       child: Scaffold(
-        backgroundColor:
-            isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
         body: Column(
           children: [
             // Header
@@ -99,14 +92,12 @@ class SettingsView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ===== قسم النسخ الاحتياطي =====
-
                     // ===== بيانات المستخدم =====
-                    _buildSectionHeader(
-                        'بيانات المستخدم', Icons.person_rounded, isDark),
+                    _buildSectionHeader('بيانات المستخدم', Icons.person_rounded, isDark),
                     const SizedBox(height: 12),
                     Obx(() {
-                      final user = authController.user.value;
+                      // استدعاء المستخدم من AuthService عبر الـ Controller
+                      final user = controller.authService.user.value;
                       return Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
@@ -114,9 +105,7 @@ class SettingsView extends StatelessWidget {
                           color: isDark ? AppColors.darkCard : Colors.white,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: isDark ? null : AppShadows.cardShadow,
-                          border: isDark
-                              ? Border.all(color: AppColors.darkDivider)
-                              : null,
+                          border: isDark ? Border.all(color: AppColors.darkDivider) : null,
                         ),
                         child: Row(
                           children: [
@@ -126,19 +115,16 @@ class SettingsView extends StatelessWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color:
-                                      AppColors.primaryLight.withOpacity(0.5),
+                                  color: AppColors.primaryLight.withOpacity(0.5),
                                   width: 2,
                                 ),
                               ),
                               child: CircleAvatar(
                                 radius: 28,
-                                backgroundColor:
-                                    AppColors.primaryMedium.withOpacity(0.15),
-                                backgroundImage:
-                                    user?.photoUrl.isNotEmpty == true
-                                        ? NetworkImage(user!.photoUrl)
-                                        : null,
+                                backgroundColor: AppColors.primaryMedium.withOpacity(0.15),
+                                backgroundImage: user?.photoUrl.isNotEmpty == true
+                                    ? NetworkImage(user!.photoUrl)
+                                    : null,
                                 child: user?.photoUrl.isEmpty != false
                                     ? Text(
                                         user?.displayName.isNotEmpty == true
@@ -165,9 +151,7 @@ class SettingsView extends StatelessWidget {
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
-                                      color: isDark
-                                          ? AppColors.darkTextPrimary
-                                          : AppColors.textPrimary,
+                                      color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -175,9 +159,7 @@ class SettingsView extends StatelessWidget {
                                     user?.email ?? '',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      color: isDark
-                                          ? AppColors.darkTextSecondary
-                                          : AppColors.mediumGray,
+                                      color: isDark ? AppColors.darkTextSecondary : AppColors.mediumGray,
                                     ),
                                   ),
                                 ],
@@ -189,8 +171,7 @@ class SettingsView extends StatelessWidget {
                     }),
 
                     const SizedBox(height: 24),
-                    _buildSectionHeader(
-                        'النسخ الاحتياطي', Icons.backup_rounded, isDark),
+                    _buildSectionHeader('النسخ الاحتياطي', Icons.backup_rounded, isDark),
                     const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
@@ -198,9 +179,7 @@ class SettingsView extends StatelessWidget {
                         color: isDark ? AppColors.darkCard : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: isDark ? null : AppShadows.cardShadow,
-                        border: isDark
-                            ? Border.all(color: AppColors.darkDivider)
-                            : null,
+                        border: isDark ? Border.all(color: AppColors.darkDivider) : null,
                       ),
                       child: Column(
                         children: [
@@ -210,7 +189,8 @@ class SettingsView extends StatelessWidget {
                             subtitle: 'استبدال البيانات المحلية ببيانات السحابة الأخيرة',
                             color: AppColors.primaryMedium,
                             isDark: isDark,
-                            onTap: () => syncController.restoreBackup(authController.user.value!.uid),
+                            // استدعاء من Controller
+                            onTap: () => controller.confirmCloudRestore(isDark),
                           ),
                         ],
                       ),
@@ -219,8 +199,7 @@ class SettingsView extends StatelessWidget {
                     const SizedBox(height: 24),
 
                     // ===== المظهر =====
-                    _buildSectionHeader(
-                        'المظهر', Icons.palette_rounded, isDark),
+                    _buildSectionHeader('المظهر', Icons.palette_rounded, isDark),
                     const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
@@ -229,15 +208,11 @@ class SettingsView extends StatelessWidget {
                         color: isDark ? AppColors.darkCard : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: isDark ? null : AppShadows.cardShadow,
-                        border: isDark
-                            ? Border.all(color: AppColors.darkDivider)
-                            : null,
+                        border: isDark ? Border.all(color: AppColors.darkDivider) : null,
                       ),
                       child: Obx(() => Column(
                             children: [
                               _buildThemeOption(
-                                context,
-                                themeController,
                                 0,
                                 'تبع النظام',
                                 Icons.brightness_auto_rounded,
@@ -245,13 +220,9 @@ class SettingsView extends StatelessWidget {
                                 isDark,
                               ),
                               Divider(
-                                  color: isDark
-                                      ? AppColors.darkDivider
-                                      : AppColors.lightGray,
+                                  color: isDark ? AppColors.darkDivider : AppColors.lightGray,
                                   height: 1),
                               _buildThemeOption(
-                                context,
-                                themeController,
                                 1,
                                 'فاتح',
                                 Icons.light_mode_rounded,
@@ -259,13 +230,9 @@ class SettingsView extends StatelessWidget {
                                 isDark,
                               ),
                               Divider(
-                                  color: isDark
-                                      ? AppColors.darkDivider
-                                      : AppColors.lightGray,
+                                  color: isDark ? AppColors.darkDivider : AppColors.lightGray,
                                   height: 1),
                               _buildThemeOption(
-                                context,
-                                themeController,
                                 2,
                                 'داكن',
                                 Icons.dark_mode_rounded,
@@ -279,8 +246,7 @@ class SettingsView extends StatelessWidget {
                     const SizedBox(height: 24),
 
                     // ===== البيانات =====
-                    _buildSectionHeader(
-                        'إدارة البيانات', Icons.storage_rounded, isDark),
+                    _buildSectionHeader('إدارة البيانات', Icons.storage_rounded, isDark),
                     const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
@@ -288,38 +254,32 @@ class SettingsView extends StatelessWidget {
                         color: isDark ? AppColors.darkCard : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: isDark ? null : AppShadows.cardShadow,
-                        border: isDark
-                            ? Border.all(color: AppColors.darkDivider)
-                            : null,
+                        border: isDark ? Border.all(color: AppColors.darkDivider) : null,
                       ),
                       child: Column(
                         children: [
-                          // حذف البيانات المحلية
                           _buildActionTile(
                             icon: Icons.delete_sweep_rounded,
                             title: 'حذف البيانات المحلية',
                             subtitle: 'حذف جميع القيود المخزنة على الجهاز',
                             color: Colors.orange,
                             isDark: isDark,
-                            onTap: () =>
-                                _confirmDeleteLocalData(context, isDark),
+                            // استدعاء من Controller
+                            onTap: () => controller.confirmDeleteLocalData(isDark),
                           ),
                           Divider(
-                              color: isDark
-                                  ? AppColors.darkDivider
-                                  : AppColors.lightGray,
+                              color: isDark ? AppColors.darkDivider : AppColors.lightGray,
                               height: 1,
                               indent: 16,
                               endIndent: 16),
-                          // حذف البيانات السحابية
                           _buildActionTile(
                             icon: Icons.cloud_off_rounded,
                             title: 'حذف البيانات السحابية',
                             subtitle: 'حذف جميع البيانات من Google Drive',
                             color: AppColors.error,
                             isDark: isDark,
-                            onTap: () =>
-                                _confirmDeleteCloudData(context, isDark),
+                            // استدعاء من Controller
+                            onTap: () => controller.confirmDeleteCloudData(isDark),
                           ),
                         ],
                       ),
@@ -332,7 +292,8 @@ class SettingsView extends StatelessWidget {
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton.icon(
-                        onPressed: () => _confirmLogout(context, isDark),
+                        // استدعاء من Controller
+                        onPressed: () => controller.confirmLogout(isDark),
                         icon: const Icon(Icons.logout_rounded),
                         label: const Text(
                           'تسجيل الخروج',
@@ -361,9 +322,7 @@ class SettingsView extends StatelessWidget {
                         'حساباتي - الإصدار 1.0.0',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark
-                              ? AppColors.darkTextSecondary
-                              : AppColors.mediumGray,
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.mediumGray,
                         ),
                       ),
                     ),
@@ -376,6 +335,10 @@ class SettingsView extends StatelessWidget {
       ),
     );
   }
+
+  // ==========================================
+  // دوال بناء الواجهة المساعدة (UI Helpers)
+  // ==========================================
 
   Widget _buildSectionHeader(String title, IconData icon, bool isDark) {
     return Row(
@@ -404,18 +367,17 @@ class SettingsView extends StatelessWidget {
   }
 
   Widget _buildThemeOption(
-    BuildContext context,
-    ThemeController themeController,
     int value,
     String title,
     IconData icon,
     String subtitle,
     bool isDark,
   ) {
-    final isSelected = themeController.themeValue.value == value;
+    // استخدمنا الـ ThemeController مباشرة من الـ Controller الأساسي
+    final isSelected = controller.themeController.themeValue.value == value;
 
     return InkWell(
-      onTap: () => themeController.setTheme(value),
+      onTap: () => controller.themeController.setTheme(value),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
         child: Row(
@@ -431,8 +393,7 @@ class SettingsView extends StatelessWidget {
               ),
               child: Icon(
                 icon,
-                color:
-                    isSelected ? AppColors.primaryMedium : AppColors.mediumGray,
+                color: isSelected ? AppColors.primaryMedium : AppColors.mediumGray,
                 size: 20,
               ),
             ),
@@ -444,25 +405,18 @@ class SettingsView extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       fontSize: 14,
                       color: isSelected
-                          ? (isDark
-                              ? AppColors.primaryLight
-                              : AppColors.primaryDark)
-                          : (isDark
-                              ? AppColors.darkTextPrimary
-                              : AppColors.textPrimary),
+                          ? (isDark ? AppColors.primaryLight : AppColors.primaryDark)
+                          : (isDark ? AppColors.darkTextPrimary : AppColors.textPrimary),
                     ),
                   ),
                   Text(
                     subtitle,
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.mediumGray,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.mediumGray,
                     ),
                   ),
                 ],
@@ -476,8 +430,7 @@ class SettingsView extends StatelessWidget {
                   color: AppColors.primaryMedium,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.check_rounded,
-                    color: Colors.white, size: 14),
+                child: const Icon(Icons.check_rounded, color: Colors.white, size: 14),
               )
             else
               Container(
@@ -531,367 +484,25 @@ class SettingsView extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
-                      color: isDark
-                          ? AppColors.darkTextPrimary
-                          : AppColors.textPrimary,
+                      color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
                     ),
                   ),
                   Text(
                     subtitle,
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.mediumGray,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.mediumGray,
                     ),
                   ),
                 ],
               ),
             ),
             Icon(Icons.chevron_left_rounded,
-                color:
-                    isDark ? AppColors.darkTextSecondary : AppColors.mediumGray,
+                color: isDark ? AppColors.darkTextSecondary : AppColors.mediumGray,
                 size: 22),
           ],
         ),
       ),
     );
-  }
-
-  void _confirmCloudRestore(BuildContext context, bool isDark) {
-    showDialog(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: ui.TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: isDark ? AppColors.darkCard : Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.warning_amber_rounded,
-                    color: Colors.orange, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'تحذير: استعادة البيانات',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: isDark ? AppColors.darkTextPrimary : null,
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'سيتم حذف جميع البيانات الحالية المخزنة محلياً على هذا الجهاز واستبدالها بالنسخة المرفوعة على السحابة.\n\nهل أنت متأكد من الاستمرار؟',
-            style: TextStyle(
-              fontSize: 14,
-              color: isDark ? AppColors.darkTextSecondary : null,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.mediumGray),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(context).pop();
-                await _restoreFromCloud();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              child: const Text('استعادة واستبدال', style: TextStyle()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirmDeleteLocalData(BuildContext context, bool isDark) {
-    showDialog(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: ui.TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: isDark ? AppColors.darkCard : Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.delete_sweep_rounded,
-                    color: Colors.orange, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'حذف البيانات المحلية',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: isDark ? AppColors.darkTextPrimary : null,
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'سيتم حذف جميع القيود المخزنة على هذا الجهاز. هذا الإجراء لا يمكن التراجع عنه.\n\nملاحظة: البيانات السحابية لن تتأثر.',
-            style: TextStyle(
-              fontSize: 14,
-              color: isDark ? AppColors.darkTextSecondary : null,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.mediumGray),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(context).pop();
-                await _deleteLocalData();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              child: const Text('حذف', style: TextStyle()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirmDeleteCloudData(BuildContext context, bool isDark) {
-    showDialog(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: ui.TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: isDark ? AppColors.darkCard : Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.cloud_off_rounded,
-                    color: AppColors.error, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'حذف البيانات السحابية',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: isDark ? AppColors.darkTextPrimary : null,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'سيتم حذف جميع البيانات المخزنة في Google Drive بشكل نهائي. هذا الإجراء لا يمكن التراجع عنه.',
-            style: TextStyle(
-              fontSize: 14,
-              color: isDark ? AppColors.darkTextSecondary : null,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.mediumGray),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(context).pop();
-                await _deleteCloudData();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              child: const Text('حذف نهائي', style: TextStyle()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirmLogout(BuildContext context, bool isDark) {
-    showDialog(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: ui.TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: isDark ? AppColors.darkCard : Colors.white,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.logout_rounded,
-                    color: AppColors.error, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'تسجيل الخروج',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
-                  color: isDark ? AppColors.darkTextPrimary : null,
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'هل تريد تسجيل الخروج من حسابك؟',
-            style: TextStyle(
-              fontSize: 14,
-              color: isDark ? AppColors.darkTextSecondary : null,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.mediumGray),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                Get.find<AuthController>().signOut();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              child: const Text('خروج', style: TextStyle()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // الدالة المعلقة الخاصة باستعادة البيانات من السحابة
-  Future<void> _restoreFromCloud() async {
-    try {
-      // TODO: اكتب منطق الاستعادة من السحابة هنا
-      // مثال:
-      // final syncController = Get.find<SyncController>();
-      // final success = await syncController.restoreData();
-      
-      bool isSuccess = true; // غيّرها حسب النتيجة الفعلية للعملية
-
-      if (isSuccess) {
-        showMsgDialog(
-            message: 'تم استعادة البيانات من السحابة بنجاح واستبدالها محلياً', 
-            type: MsgType.success);
-      } else {
-        showMsgDialog(
-            message: 'فشل في استعادة البيانات من السحابة', 
-            type: MsgType.error);
-      }
-    } catch (e) {
-      showMsgDialog(
-          message: 'حدث خطأ أثناء عملية الاستعادة: $e', 
-          type: MsgType.error);
-    }
-  }
-
-  Future<void> _deleteLocalData() async {
-    try {
-      final authController = Get.find<AuthController>();
-      final userId = authController.user.value?.uid;
-      if (userId == null) return;
-
-      final db = DatabaseService();
-      await db.clearUserData(userId);
-
-      final entriesController = Get.find<EntriesController>();
-      await entriesController.loadEntries(userId);
-
-      showMsgDialog(
-          message: 'تم حذف جميع البيانات المحلية بنجاح', type: MsgType.success);
-    } catch (e) {
-      showMsgDialog(message: 'فشل حذف البيانات: $e', type: MsgType.error);
-    }
-  }
-
-  Future<void> _deleteCloudData() async {
-    try {
-      final syncController = Get.find<SyncController>();
-      final success = await syncController.driveService.deleteAllData();
-
-      if (success) {
-        showMsgDialog(
-            message: 'تم حذف جميع البيانات السحابية بنجاح',
-            type: MsgType.success);
-      } else {
-        showMsgDialog(
-            message: 'فشل حذف البيانات السحابية', type: MsgType.error);
-      }
-    } catch (e) {
-      showMsgDialog(message: 'فشل حذف البيانات: $e', type: MsgType.error);
-    }
   }
 }

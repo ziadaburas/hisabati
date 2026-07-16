@@ -1,11 +1,11 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../controllers/auth_controller.dart';
+import '../core/app_routes.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../views/reports_page.dart';
 import '../views/import_export_page.dart';
-import '../views/settings_view.dart';
 
 class AppDrawer extends StatelessWidget {
   final int currentIndex;
@@ -19,7 +19,6 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authController = Get.find<AuthController>();
 
     return Directionality(
       textDirection: ui.TextDirection.rtl,
@@ -28,7 +27,7 @@ class AppDrawer extends StatelessWidget {
         backgroundColor: AppColors.drawerBackground,
         child: Column(
           children: [
-            _buildDrawerHeader(authController),
+            _buildDrawerHeader(),
             const Divider(color: AppColors.drawerDivider, height: 1, thickness: 1),
             const SizedBox(height: 8),
             Expanded(
@@ -95,20 +94,20 @@ class AppDrawer extends StatelessWidget {
                     index: -3,
                     onTap: () {
                       Navigator.of(context).pop();
-                      Get.to(() => const SettingsView());
+                     Get.toNamed(AppRoutes.settings);
                     },
                   ),
                 ],
               ),
             ),
-            _buildDrawerFooter(context, authController),
+            _buildDrawerFooter(context),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildDrawerHeader(AuthController authController) {
+  Widget _buildDrawerHeader() {
     return Container(
       padding: EdgeInsets.only(
         top: MediaQuery.of(Get.context!).padding.top + 20,
@@ -181,7 +180,7 @@ class AppDrawer extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Obx(() {
-            final user = authController.user.value;
+            final user = Get.find<AuthService>().user.value!;
             return Row(
               children: [
                 Container(
@@ -328,7 +327,7 @@ class AppDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildDrawerFooter(BuildContext context, AuthController authController) {
+  Widget _buildDrawerFooter(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(Get.context!).padding.bottom + 16,
@@ -357,7 +356,7 @@ class AppDrawer extends StatelessWidget {
           Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: () => _showLogoutConfirm(context, authController),
+              onTap: () => _showLogoutConfirm(context),
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 width: double.infinity,
@@ -396,7 +395,7 @@ class AppDrawer extends StatelessWidget {
     );
   }
 
-  void _showLogoutConfirm(BuildContext context, AuthController authController) {
+  void _showLogoutConfirm(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
@@ -442,7 +441,7 @@ class AppDrawer extends StatelessWidget {
             ElevatedButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                authController.signOut();
+                Get.find<AuthService>().signOut();
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.error,

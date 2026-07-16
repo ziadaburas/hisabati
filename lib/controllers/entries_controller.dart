@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hisabati/controllers/dialog_helper.dart';
+import 'package:hisabati/services/sync_service.dart';
 import '../models/entry_model.dart';
+import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../theme/app_theme.dart';
-import 'auth_controller.dart';
-import 'sync_controller.dart';
+
 
 class EntriesController extends GetxController {
   final DatabaseService _db = DatabaseService();
@@ -138,7 +139,7 @@ class EntriesController extends GetxController {
 
   void _notifySyncNeeded(String userId) {
     try {
-      final syncController = Get.find<SyncController>();
+      final syncController = Get.find<SyncService>();
       // تحديث عدد القيود المعلقة - وإذا كان متصلاً سيتم المزامنة تلقائياً
       syncController.checkPendingChanges(userId);
     } catch (_) {}
@@ -149,7 +150,7 @@ class EntriesController extends GetxController {
   }
   void confirmDelete(EntryModel entry) {
     
-    final authController = Get.find<AuthController>();
+    final userId = Get.find<AuthService>().user.value!.uid;
     final isDark = Theme.of(Get.context!).brightness == Brightness.dark;
 
     Get.defaultDialog(
@@ -170,13 +171,12 @@ class EntriesController extends GetxController {
       buttonColor: Colors.red,
       cancelTextColor: AppColors.primaryMedium,
       onConfirm: () {
-        final userId = authController.user.value?.uid;
-        if (userId != null) {
+        
           deleteEntry(userId, entry.id);
           Get.back();
           
           showMsgDialog(message: 'تم حذف القيد بنجاح',type: MsgType.success);
-        }
+        
       },
     );
   }

@@ -1,273 +1,293 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:hisabati/controllers/dialog_helper.dart';
-import 'package:hisabati/services/google_sheets_service.dart';
 import '../controllers/entries_controller.dart';
-import '../models/entry_model.dart';
-import 'database_service.dart';
-import 'google_drive_service.dart';
-import 'connectivity_service.dart';
+import '../services/google_sheets_service.dart';
+import '../services/database_service.dart';
+import '../services/google_drive_service.dart';
+import '../services/connectivity_service.dart';
 
+// تعريف حالات المزامنة
 enum SyncState { synced, syncing, pending, error, offline }
 
-class SyncService {
-  final DatabaseService _db;
-  final GoogleDriveService _drive;
-  final GoogleSheetsService _sheet;
-  final ConnectivityService _connectivity;
+class SyncService extends GetxService {
+  // ==========================================
+  // الخدمات والتبعيات (Dependencies)
+  // ==========================================
+  final DatabaseService _db = DatabaseService();
+  final GoogleDriveService driveService = GoogleDriveService();
+  final GoogleSheetsService sheetsService = GoogleSheetsService();
+  final ConnectivityService _connectivity = ConnectivityService();
 
-  SyncService(this._db, this._drive,this._sheet, this._connectivity);
-   Future<void> syncNewEntries(String userId) async{
-      final newPendingEntries = await _db.getNewPendingEntries(userId);
-      if(newPendingEntries.isEmpty) return;
-      try{
+  // ==========================================
+  // المتغيرات التفاعلية (Rx Variables)
+  // ==========================================
+  final Rx<SyncState> syncState = SyncState.synced.obs;
+  final RxString syncMessage = ''.obs;
+  final RxInt pendingChanges = 0.obs;
+  final RxBool isSyncing = false.obs;
 
-      for(var e in newPendingEntries){
-        var rowNumber = await _sheet.appendRow(e.toList());
-        if(rowNumber == null ) throw Exception("error");
-        await _db.markAsSynced(userId, e.id,rowNumber:rowNumber);
-      }
-      return ;
-      
-      }catch(e){
-        rethrow;
-      }
-      
+  String? _currentUserId;
 
-  }
-   Future<void> syncEditEntries(String userId) async{
-      final entries = await _db.getEditPendingEntries(userId);
-      if(entries.isEmpty) return ;
-      try{
+  // ==========================================
+  // دورة الحياة (Lifecycle)
+  // ==========================================
+  @override
+  void onInit() {
+    super.onInit();
+    _connectivity.init();
 
-      for(var e in entries){
-      
-        await _sheet.updateRowStatus(e.rowNumber,0);
-         var rowNumber = await _sheet.appendRow(e.toList());
-         if(rowNumber == null ) throw Exception("error");
-        await _db.markAsSynced(userId, e.id,rowNumber:rowNumber);
-
-      }
-      return ;
-      }catch(e) {rethrow;}
-  }
-   Future<void> syncDeleteEntries(String userId) async{
-      final entries = await _db.getDeletedEntries(userId);
-
-      if(entries.isEmpty) return;
-      try{
-
-      for(var e in entries){
-        await _sheet.updateRowStatus(e.rowNumber,-1);
-        await _db.softDeleteEntry(userId, e.id);
-
-      }
-      return ;
-      }catch(e){
-        rethrow;
-      }
-      
-
-  }
-  Future<bool> restoreBackup(String userId) async {
-    try{
-
-      var entries = await _sheet.fetchActiveRows();
-      if(entries == null) return true;
-      await _db.clearUserData(userId);
-      for(var e in entries){
-        await _db.insertEntry(userId, e.copyWith(syncStatus: 0));
-      }
-      return true;
-    }catch(e){
-      return false;
-    }
-  }
-  Future<SyncResult> syncNow(String userId) async {
-    if (!_connectivity.isOnline) {
-      return SyncResult(
-        state: SyncState.offline,
-        message: 'لا يوجد اتصال بالإنترنت',
-      );
-    }
-    try{
-      
-       await syncEditEntries(userId);
-       await syncDeleteEntries(userId);
-       await syncNewEntries(userId);
-      // await restoreBackup(userId);
-     return SyncResult(
-          state: SyncState.synced,
-          message: 'تمت اnnnnنجاح',
-        );
-      }catch(e){
-        return SyncResult(
-              state: SyncState.error,
-              message: 'error sync$e',
-            );
-
-      }
-    
-/*
-    try {
-      // 1. جلب التغييرات المحلية المعلقة والمحذوفة
-      final pendingEntries = await _db.getPendingEntries(userId);
-      final deletedEntries = await _db.getDeletedEntries(userId);
-      final editPendingEntries = await _db.getEditPendingEntries(userId);
-
-      // جلب كل القيود لمعرفة ما إذا كان التطبيق "جديداً" (فارغاً)
-      final allLocalEntries = await _db.getEntries(userId);
-      final isAppCompletelyNew = allLocalEntries.isEmpty;
-
-      // 2. تنزيل بيانات السحابة
-      final cloudEntriesResult = await _drive.downloadEntries();
-
- 
-        showMsgDialog(message: pendingEntries.first.syncStatus.toString());
-      if (cloudEntriesResult == null) {
-        // خطأ في التنزيل
-        if (pendingEntries.isNotEmpty && !isAppCompletelyNew) {
-          // إذا كان لدينا بيانات محلية معلقة، نحاول رفعها كنسخة احتياطية
-          final success = await _drive.uploadEntries(allLocalEntries);
-          if (success) {
-            for (final entry in allLocalEntries) {
-              await _db.markAsSynced(userId, entry.id);
-            }
-            return SyncResult(
-                state: SyncState.synced, message: 'تم رفع النسخة المحلية');
-          }
+    // الاستماع لتغييرات الاتصال
+    _connectivity.addListener(() {
+      if (_connectivity.isOnline) {
+        // عند الاتصال بالإنترنت - تحقق فوراً من القيود المعلقة وزامنها
+        if (_currentUserId != null) {
+          _autoSyncWithUserId(_currentUserId!);
         }
-        return SyncResult(
-            state: SyncState.error, message: 'تعذر الاتصال بالسحابة');
+      } else {
+        syncState.value = SyncState.offline;
+        // عرض عدد القيود غير المزامنة عند قطع الاتصال
+        if (_currentUserId != null) {
+          _updatePendingCount(_currentUserId!);
+        }
       }
+    });
+  }
 
-      // --- الحالة الأولى: التطبيق جديد تماماً (قاعدة البيانات فارغة) ---
-      if (isAppCompletelyNew) {
-        if (cloudEntriesResult.isNotEmpty) {
-          // يوجد نسخة في السحابة -> استرجاع فوري
-          await _db.replaceAllEntries(userId, cloudEntriesResult);
-          try {
-            if (Get.isRegistered<EntriesController>()) {
-              // نستخدم await لضمان تحميل البيانات قبل إخفاء شريط المزامنة
-              await Get.find<EntriesController>().loadEntries(userId);
+  @override
+  void onClose() {
+    _connectivity.dispose();
+    super.onClose();
+  }
+
+  // ==========================================
+  // إعدادات المستخدم (User Setup)
+  // ==========================================
+  void setAccessToken(String? token) {
+    if (token != null) {
+      driveService.setAccessToken(token);
+      sheetsService.setAccessToken(token);
+    }
+  }
+
+  void setCurrentUser(String userId) {
+    _currentUserId = userId;
+    checkAndAutoSync(userId);
+  }
+
+  void reset() {
+    _currentUserId = null;
+    syncState.value = SyncState.synced;
+    syncMessage.value = '';
+    pendingChanges.value = 0;
+    isSyncing.value = false;
+  }
+
+  // ==========================================
+  // متابعة التغييرات المعلقة (Pending Changes)
+  // ==========================================
+  Future<void> _updatePendingCount(String userId) async {
+    final count = await _db.countPendingChanges(userId);
+    pendingChanges.value = count;
+    if (count > 0 && !_connectivity.isOnline) {
+      syncState.value = SyncState.pending;
+      syncMessage.value = '$count قيد غير مزامن';
+    }
+  }
+
+  Future<void> checkPendingChanges(String userId) async {
+    final count = await _db.countPendingChanges(userId);
+    pendingChanges.value = count;
+    
+    if (_connectivity.isOnline) {
+      _autoSyncWithUserId(userId);
+    } else {
+      if (count > 0) {
+        syncState.value = SyncState.pending;
+        syncMessage.value = '$count قيد غير مزامن';
+      } else {
+        syncState.value = SyncState.offline;
+      }
+    }
+  }
+
+  Future<void> checkAndAutoSync(String userId) async {
+    _currentUserId = userId;
+    final count = await _db.countPendingChanges(userId);
+    pendingChanges.value = count;
+
+    if (count > 0) {
+      if (_connectivity.isOnline) {
+        syncState.value = SyncState.syncing;
+        syncMessage.value = 'جاري المزامنة التلقائية...';
+        _autoSyncWithUserId(userId);
+      } else {
+        syncState.value = SyncState.pending;
+        syncMessage.value = '$count قيد غير مزامن';
+      }
+    } else if (!_connectivity.isOnline) {
+      syncState.value = SyncState.offline;
+      syncMessage.value = 'غير متصل بالإنترنت';
+    }
+  }
+
+  void _autoSyncWithUserId(String userId) {
+    Future.microtask(() => syncNow(userId));
+  }
+
+  // ==========================================
+  // العمليات الأساسية للمزامنة (Core Sync Logic)
+  // ==========================================
+  Future<void> syncNow(String userId) async {
+    if (isSyncing.value) return;
+    _currentUserId = userId;
+
+    if (!_connectivity.isOnline) {
+      syncState.value = SyncState.offline;
+      syncMessage.value = 'لا يوجد اتصال بالإنترنت';
+      return;
+    }
+
+    isSyncing.value = true;
+    syncState.value = SyncState.syncing;
+    syncMessage.value = 'جاري المزامنة...';
+
+    try {
+      // 1. رفع التعديلات والحذف والإضافات
+      await _syncEditEntries(userId);
+      await _syncDeleteEntries(userId);
+      await _syncNewEntries(userId);
+
+      // 2. تحديث الحالة عند النجاح
+      syncState.value = SyncState.synced;
+      syncMessage.value = 'تمت المزامنة بنجاح';
+      pendingChanges.value = 0;
+
+      // 3. تحديث واجهة المستخدم بالقيود الجديدة
+      try {
+        Get.find<EntriesController>().loadEntries(userId);
+      } catch (_) {}
+
+      // 4. إخفاء رسالة النجاح بعد 3 ثواني
+      Future.delayed(const Duration(seconds: 3), () {
+        if (syncState.value == SyncState.synced) {
+          syncMessage.value = '';
+        }
+      });
+    } catch (e) {
+      if (kDebugMode) debugPrint('Sync service error: $e');
+      syncState.value = SyncState.error;
+      syncMessage.value = 'خطأ في المزامنة، بياناتك المحلية سليمة';
+    } finally {
+      isSyncing.value = false;
+    }
+  }
+
+  // ==========================================
+  // دوال الرفع للـ Sheets المخفية (Private)
+  // ==========================================
+  Future<void> _syncNewEntries(String userId) async {
+    final newPendingEntries = await _db.getNewPendingEntries(userId);
+    if (newPendingEntries.isEmpty) return;
+    
+    for (var e in newPendingEntries) {
+      var rowNumber = await sheetsService.appendRow(e.toList());
+      if (rowNumber == null) throw Exception("error appending row");
+      await _db.markAsSynced(userId, e.id, rowNumber: rowNumber);
+    }
+  }
+
+  Future<void> _syncEditEntries(String userId) async {
+    final entries = await _db.getEditPendingEntries(userId);
+    if (entries.isEmpty) return;
+    
+    for (var e in entries) {
+      await sheetsService.updateRowStatus(e.rowNumber, 0);
+      var rowNumber = await sheetsService.appendRow(e.toList());
+      if (rowNumber == null) throw Exception("error updating row");
+      await _db.markAsSynced(userId, e.id, rowNumber: rowNumber);
+    }
+  }
+
+  Future<void> _syncDeleteEntries(String userId) async {
+    final entries = await _db.getDeletedEntries(userId);
+    if (entries.isEmpty) return;
+    
+    for (var e in entries) {
+      await sheetsService.updateRowStatus(e.rowNumber, -1);
+      await _db.softDeleteEntry(userId, e.id);
+    }
+  }
+
+  // ==========================================
+  // دوال الحذف والاستعادة (Delete & Restore)
+  // ==========================================
+  Future<void> deleteAllCloudData(String userId) async {
+    try {
+      syncState.value = SyncState.syncing;
+      syncMessage.value = 'جاري حذف البيانات السحابية...';
+      
+      await driveService.deleteAllData();
+      
+      syncState.value = SyncState.synced;
+      syncMessage.value = 'تم حذف البيانات السحابية';
+      Future.delayed(const Duration(seconds: 3), () {
+        if (syncState.value == SyncState.synced) {
+          syncMessage.value = '';
+        }
+      });
+    } catch (e) {
+      syncState.value = SyncState.error;
+      syncMessage.value = 'فشل حذف البيانات السحابية';
+      rethrow;
+    }
+  }
+
+  void restoreBackup(String userId) async {
+    await showConfirmDialog(
+      message: 'تحذير: سيتم حذف جميع البيانات المحلية واستبدالها بالسحابة. هل تريد الاستمرار؟',
+      onConfirm: () async {
+        hideDialog(); 
+        
+        showLoadingDialog(
+          message: "جاري استعادة البيانات من السحابة...",
+          buttonText: "إلغاء",
+        );
+
+        bool isSuccess = false;
+
+        try {
+          var entries = await sheetsService.fetchActiveRows();
+          if (entries != null) {
+            await _db.clearUserData(userId);
+            for (var e in entries) {
+              await _db.insertEntry(userId, e.copyWith(syncStatus: 0));
             }
-          } catch (e) {
-            if (kDebugMode)
-              debugPrint('Error reloading entries after sync: $e');
           }
-          return SyncResult(
-            state: SyncState.synced,
-            message: 'تم استرجاع بياناتك من السحابة بنجاح',
-            entriesCount: cloudEntriesResult.length,
+          isSuccess = true;
+        } catch (e) {
+          isSuccess = false;
+          if (kDebugMode) print("حدث خطأ أثناء الاستعادة: $e");
+        } finally {
+          hideDialog(); 
+          try {
+            Get.find<EntriesController>().loadEntries(userId);
+          } catch (_) {}
+        }
+
+        if (isSuccess) {
+          showMsgDialog(
+            message: "تم استعادة البيانات السحابية واستبدالها بنجاح.",
+            type: MsgType.success,
           );
         } else {
-          // لا يوجد بيانات في السحابة والتطبيق جديد
-          return SyncResult(
-              state: SyncState.synced, message: 'تم تجهيز السحابة لحسابك');
-        }
-      }
-
-      // --- الحالة الثانية: لا توجد أي تغييرات محلية (لا يوجد إضافة/تعديل/حذف) ---
-      // في ملف sync_service.dart - داخل الحالة الثانية، قم بتعديلها لتصبح:
-
-// --- الحالة الثانية: لا توجد أي تغييرات محلية (لا يوجد إضافة/تعديل/حذف) ---
-      if (pendingEntries.isEmpty && deletedEntries.isEmpty) {
-        if (cloudEntriesResult.isNotEmpty) {
-          await _db.replaceAllEntries(userId, cloudEntriesResult);
-          return SyncResult(
-            state: SyncState.synced,
-            message: 'بياناتك محدثة',
-            entriesCount: cloudEntriesResult.length,
+          showMsgDialog(
+            message: "فشل في استعادة البيانات، يرجى المحاولة لاحقاً.",
+            type: MsgType.error,
           );
-        } else if (allLocalEntries.isNotEmpty) {
-          // 🚨 تدارك الكارثة: السحابة فارغة ولكن لدينا بيانات محلية متزامنة سابقاً!
-          // نرفع كل البيانات المحلية لإعادة بناء ملف السحابة المفقود
-          final success = await _drive.uploadEntries(allLocalEntries);
-          if (success) {
-            return SyncResult(
-                state: SyncState.synced,
-                message: 'تم إعادة بناء بيانات السحابة');
-          } else {
-            return SyncResult(
-                state: SyncState.error, message: 'فشل استعادة السحابة');
-          }
         }
-      }
-
-
-      // 3. دمج البيانات
-      final mergedEntries = _mergeEntries(
-        cloudEntriesResult,
-        pendingEntries,
-        deletedEntries,
-      );
-
-      // 4. رفع البيانات المدمجة للسحابة
-      final uploadSuccess = await _drive.uploadEntries(mergedEntries);
-      if (!uploadSuccess) {
-        if (kDebugMode) debugPrint('Sync: Upload failed');
-        return SyncResult(
-          state: SyncState.error,
-          message: 'فشل رفع البيانات، بياناتك المحلية محفوظة',
-        );
-      }
-
-      // 5. تحديث القاعدة المحلية بعد نجاح الرفع
-      await _db.replaceAllEntries(userId, mergedEntries);
-
-      // 6. تنظيف القيود المحذوفة محلياً
-      for (final entry in deletedEntries) {
-        await _db.hardDeleteEntry(userId, entry.id);
-      }
-
-      return SyncResult(
-        state: SyncState.synced,
-        message: 'تمت المزامنة بنجاح',
-        entriesCount: mergedEntries.length,
-      );
-    } catch (e) {
-      if (kDebugMode) debugPrint('Sync error: $e');
-      return SyncResult(
-        state: SyncState.error,
-        message: 'خطأ في المزامنة، بياناتك المحلية سليمة',
-      );
-    }
-    */
+      },
+    );
   }
-
-  List<EntryModel> _mergeEntries(
-    List<EntryModel> cloud,
-    List<EntryModel> pending,
-    List<EntryModel> deleted,
-  ) {
-    final deletedIds = deleted.map((e) => e.id).toSet();
-    final Map<String, EntryModel> merged = {};
-
-    for (final entry in cloud) {
-      if (!deletedIds.contains(entry.id)) {
-        merged[entry.id] = entry;
-      }
-    }
-
-    for (final entry in pending) {
-      if (!deletedIds.contains(entry.id)) {
-        merged[entry.id] = entry.copyWith(
-            syncStatus: 1); // ✅ تم التعديل هنا لتصبح 1 (مزامنة) لأننا سنرفعها
-      }
-    }
-
-    return merged.values.toList();
-  }
-}
-
-class SyncResult {
-  final SyncState state;
-  final String message;
-  final int entriesCount;
-
-  SyncResult({
-    required this.state,
-    required this.message,
-    this.entriesCount = 0,
-  });
 }

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../controllers/sync_controller.dart';
-import '../controllers/auth_controller.dart';
+import '../services/auth_service.dart';
 import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 
-class SyncStatusBar extends GetView<SyncController> {
+class SyncStatusBar extends GetView<SyncService> {
   const SyncStatusBar({super.key});
 
   @override
@@ -80,10 +79,10 @@ class SyncStatusBar extends GetView<SyncController> {
             if (showSyncButton)
               GestureDetector(
                 onTap: () {
-                  final userId = Get.find<AuthController>().user.value?.uid;
+                  final userId = Get.find<AuthService>().user.value!.uid;
                   if (userId != null) {
-                    final authController = Get.find<AuthController>();
-                    authController.refreshToken().then((_) {
+                    // ignore: avoid_single_cascade_in_expression_statements
+                    Get.find<AuthService>()..refreshToken().then((_) {
                       controller.syncNow(userId);
                     });
                   }

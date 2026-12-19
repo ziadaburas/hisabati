@@ -34,8 +34,8 @@ android {
 	release {
         signingConfig signingConfigs.debug
         // تفعيل تصغير الأكواد وإزالة الأكواد غير المستخدمة
-        minifyEnabled true
-        shrinkResources true
+        minifyEnabled false
+        shrinkResources false
         proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
      //   release {

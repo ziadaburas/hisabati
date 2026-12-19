@@ -137,29 +137,58 @@ class ReportsPage extends StatelessWidget {
                             Row(
                               children: [
                                 Expanded(
+                                  child: _buildQuickPeriodButton(
+                                    controller: controller,
+                                    period: QuickPeriod.today,
+                                    label: 'هذا اليوم',
+                                    isDark: isDark,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildQuickPeriodButton(
+                                    controller: controller,
+                                    period: QuickPeriod.thisMonth,
+                                    label: 'هذا الشهر',
+                                    isDark: isDark,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildQuickPeriodButton(
+                                    controller: controller,
+                                    period: QuickPeriod.thisYear,
+                                    label: 'هذا العام',
+                                    isDark: isDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
                                   child: CustomDateTimePicker(
                                     selectedDate: controller.fromDate.value,
                                     isDark: isDark,
-                                    includeTime: false, // اجعلها false إذا كنت تريد تاريخ فقط بدون وقت
+                                    includeTime: false,
                                     hint: 'من تاريخ',
                                     onChanged: (newDate) {
-                                      controller.fromDate.value = newDate;
+                                      controller.setCustomFromDate(newDate);
                                     },
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: 
-                                 CustomDateTimePicker(
-                                    selectedDate:controller.toDate.value,
+                                  child: CustomDateTimePicker(
+                                    selectedDate: controller.toDate.value,
                                     isDark: isDark,
-                                    includeTime: false, // اجعلها false إذا كنت تريد تاريخ فقط بدون وقت
+                                    includeTime: false,
                                     hint: 'إلى تاريخ',
                                     onChanged: (newDate) {
-                                      controller.toDate.value = newDate;
+                                      controller.setCustomToDate(newDate);
                                     },
                                   ),
-                                  
                                 ),
                               ],
                             ),
@@ -255,10 +284,7 @@ class ReportsPage extends StatelessWidget {
     final isSelected = controller.reportType.value == type;
 
     return GestureDetector(
-      onTap: () {
-        controller.resetFilters();
-        controller.reportType.value = type;
-      },
+      onTap: () => controller.selectReportType(type),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         margin: const EdgeInsets.only(bottom: 8),
@@ -332,6 +358,57 @@ class ReportsPage extends StatelessWidget {
                 child: const Icon(Icons.check_rounded, color: Colors.white, size: 14),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickPeriodButton({
+    required ReportsController controller,
+    required QuickPeriod period,
+    required String label,
+    required bool isDark,
+  }) {
+    final isSelected = controller.quickPeriod.value == period;
+    return GestureDetector(
+      onTap: () => controller.applyQuickPeriod(period),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primaryMedium
+              : (isDark ? AppColors.darkCard : Colors.white),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primaryMedium
+                : (isDark ? AppColors.darkDivider : AppColors.lightGray),
+            width: isSelected ? 1.5 : 1,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primaryMedium.withOpacity(0.25),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.bold,
+            color: isSelected
+                ? Colors.white
+                : (isDark
+                    ? AppColors.darkTextPrimary
+                    : AppColors.textPrimary),
+          ),
         ),
       ),
     );

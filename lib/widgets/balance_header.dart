@@ -41,7 +41,7 @@ class BalanceHeader extends StatelessWidget {
       children: [
         Expanded(
           child: _buildBalanceItem(
-            'لي ',
+            'دخل',
             totalCredit,
             AppColors.primaryLight,
             Icons.arrow_upward_rounded,
@@ -50,7 +50,7 @@ class BalanceHeader extends StatelessWidget {
         Container(width: 1, height: 42, color: Colors.white.withOpacity(0.2)),
         Expanded(
           child: _buildBalanceItem(
-            'عليا',
+            'خرج',
             totalDebit,
             const Color(0xFFFF8A80),
             Icons.arrow_downward_rounded,

@@ -238,195 +238,227 @@ class ImportExportPage extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 6),
-                    Divider(
-                        color: isDark
-                            ? AppColors.darkDivider
-                            : AppColors.lightGray,
-                        thickness: 1.5),
-                    const SizedBox(height: 16),
-
-                    // ========== Import Section ==========
-                    _buildSectionHeader(
-                      'استيراد من Excel',
-                      Icons.file_upload_rounded,
-                      AppColors.primaryMedium,
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Instructions
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColors.primaryMedium.withOpacity(0.08)
-                            : AppColors.primaryDark.withOpacity(0.04),
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(
-                            color: isDark
-                                ? AppColors.darkDivider
-                                : AppColors.primaryDark.withOpacity(0.1)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
+                    Obx(() {
+                      if (!controller.canWrite) {
+                        return Container(
+                          margin: const EdgeInsets.only(top: 16),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: Colors.blue.withOpacity(0.25),
+                            ),
+                          ),
+                          child: const Row(
                             children: [
-                              Icon(Icons.info_outline_rounded,
-                                  color: AppColors.primaryMedium, size: 17),
-                              SizedBox(width: 8),
-                              Text(
-                                'تعليمات الاستيراد',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primaryMedium,
-                                  fontSize: 13,
+                              Icon(Icons.visibility_rounded,
+                                  color: Colors.blue, size: 20),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'استيراد ملفات Excel غير متاح في وضع القراءة فقط. يمكنك تصدير البيانات بحرية.',
+                                  style: TextStyle(fontSize: 12.5),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
-                          _buildInstruction('1',
-                              'الملف يجب أن يكون بصيغة .xlsx أو .xls', isDark),
-                          _buildInstruction(
-                              '2',
-                              'الصف الأول يجب أن يكون رأس الجدول (التاريخ، العميل، الاتجاه، المبلغ)',
-                              isDark),
-                          _buildInstruction(
-                              '3', 'عمود الاتجاه: "لي" أو "عليّا"', isDark),
-                          _buildInstruction(
-                              '4',
-                              'التاريخ بصيغة DD/MM/YYYY (مثال: 25/01/2025)',
-                              isDark),
-                          _buildInstruction(
-                              '5',
-                              'يمكن استيراد ملفات تم تصديرها مسبقاً من التطبيق مباشرة',
-                              isDark),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Import Button
-                    Obx(() => SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: ElevatedButton.icon(
-                            onPressed: controller.isImporting.value
-                                ? null
-                                : () => controller.importFromExcel(),
-                            icon: controller.isImporting.value
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2, color: Colors.white),
-                                  )
-                                : const Icon(Icons.upload_rounded),
-                            label: Text(
-                              controller.isImporting.value
-                                  ? 'جاري الاستيراد...'
-                                  : 'اختر ملف Excel للاستيراد',
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.bold),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryDark,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(13)),
-                              elevation: 2,
-                            ),
-                          ),
-                        )),
-
-                    // Import Result
-                    Obx(() {
-                      if (!controller.showImportResult.value) {
-                        return const SizedBox.shrink();
+                        );
                       }
 
-                      final isSuccess = controller.importedCount.value > 0;
-                      final resultColor =
-                          isSuccess ? AppColors.success : AppColors.error;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Divider(
+                              color: isDark
+                                  ? AppColors.darkDivider
+                                  : AppColors.lightGray,
+                              thickness: 1.5),
+                          const SizedBox(height: 16),
 
-                      return Container(
-                        margin: const EdgeInsets.only(top: 14),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: resultColor.withOpacity(0.07),
-                          borderRadius: BorderRadius.circular(13),
-                          border:
-                              Border.all(color: resultColor.withOpacity(0.25)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                          // ========== Import Section ==========
+                          _buildSectionHeader(
+                            'استيراد من Excel',
+                            Icons.file_upload_rounded,
+                            AppColors.primaryMedium,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Instructions
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.primaryMedium.withOpacity(0.08)
+                                  : AppColors.primaryDark.withOpacity(0.04),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                  color: isDark
+                                      ? AppColors.darkDivider
+                                      : AppColors.primaryDark.withOpacity(0.1)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(
-                                  isSuccess
-                                      ? Icons.check_circle_rounded
-                                      : Icons.error_rounded,
-                                  color: resultColor,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    isSuccess
-                                        ? 'تم استيراد ${controller.importedCount.value} قيد بنجاح'
-                                        : 'فشل الاستيراد',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: resultColor,
+                                const Row(
+                                  children: [
+                                    Icon(Icons.info_outline_rounded,
+                                        color: AppColors.primaryMedium, size: 17),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'تعليمات الاستيراد',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.primaryMedium,
+                                        fontSize: 13,
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
-                                IconButton(
-                                  onPressed: () =>
-                                      controller.resetImportResult(),
-                                  icon:
-                                      const Icon(Icons.close_rounded, size: 18),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  color: AppColors.mediumGray,
-                                ),
+                                const SizedBox(height: 10),
+                                _buildInstruction('1',
+                                    'الملف يجب أن يكون بصيغة .xlsx أو .xls', isDark),
+                                _buildInstruction(
+                                    '2',
+                                    'الصف الأول رأس الجدول (التاريخ، العميل، الصنف، الكمية، نوع الدفع، الاتجاه، المبلغ)',
+                                    isDark),
+                                _buildInstruction(
+                                    '3', 'عمود الاتجاه: "دخل" أو "خرج"', isDark),
+                                _buildInstruction(
+                                    '4',
+                                    'التاريخ بصيغة DD/MM/YYYY (مثال: 25/01/2025)',
+                                    isDark),
+                                _buildInstruction(
+                                    '5',
+                                    'يمكن استيراد ملفات تم تصديرها مسبقاً من التطبيق مباشرة',
+                                    isDark),
                               ],
                             ),
-                            if (controller.importErrors.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                'تنبيهات:',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.orange.shade700,
-                                  fontSize: 12,
-                                ),
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          // Import Button
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: ElevatedButton.icon(
+                              onPressed: controller.isImporting.value
+                                  ? null
+                                  : () => controller.importFromExcel(),
+                              icon: controller.isImporting.value
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.upload_rounded),
+                              label: Text(
+                                controller.isImporting.value
+                                    ? 'جاري الاستيراد...'
+                                    : 'اختر ملف Excel للاستيراد',
+                                style: const TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.bold),
                               ),
-                              const SizedBox(height: 4),
-                              ...controller.importErrors
-                                  .take(5)
-                                  .map((e) => Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 2),
-                                        child: Text(
-                                          '\u2022 $e',
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryDark,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(13)),
+                                elevation: 2,
+                              ),
+                            ),
+                          ),
+
+                          // Import Result
+                          if (controller.showImportResult.value)
+                            Builder(builder: (_) {
+                              final isSuccess = controller.importedCount.value > 0;
+                              final resultColor =
+                                  isSuccess ? AppColors.success : AppColors.error;
+
+                              return Container(
+                                margin: const EdgeInsets.only(top: 14),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: resultColor.withOpacity(0.07),
+                                  borderRadius: BorderRadius.circular(13),
+                                  border: Border.all(
+                                      color: resultColor.withOpacity(0.25)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          isSuccess
+                                              ? Icons.check_circle_rounded
+                                              : Icons.error_rounded,
+                                          color: resultColor,
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            isSuccess
+                                                ? 'تم استيراد ${controller.importedCount.value} قيد بنجاح'
+                                                : 'فشل الاستيراد',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: resultColor,
+                                            ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: () =>
+                                              controller.resetImportResult(),
+                                          icon: const Icon(Icons.close_rounded,
+                                              size: 18),
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(),
+                                          color: AppColors.mediumGray,
+                                        ),
+                                      ],
+                                    ),
+                                    if (controller.importErrors.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'تنبيهات:',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.orange.shade700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      ...controller.importErrors
+                                          .take(5)
+                                          .map((e) => Padding(
+                                                padding: const EdgeInsets.symmetric(
+                                                    vertical: 2),
+                                                child: Text(
+                                                  '\u2022 $e',
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color:
+                                                          Colors.orange.shade800),
+                                                ),
+                                              )),
+                                      if (controller.importErrors.length > 5)
+                                        Text(
+                                          '... و ${controller.importErrors.length - 5} تنبيه آخر',
                                           style: TextStyle(
                                               fontSize: 11,
                                               color: Colors.orange.shade800),
                                         ),
-                                      )),
-                              if (controller.importErrors.length > 5)
-                                Text(
-                                  '... و ${controller.importErrors.length - 5} تنبيه آخر',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.orange.shade800),
+                                    ],
+                                  ],
                                 ),
-                            ],
-                          ],
-                        ),
+                              );
+                            }),
+                        ],
                       );
                     }),
                   ],

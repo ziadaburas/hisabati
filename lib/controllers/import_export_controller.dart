@@ -1,14 +1,11 @@
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import '../models/entry_model.dart';
 import '../services/auth_service.dart';
 import '../services/excel_service.dart';
-
-
 import 'dialog_helper.dart';
 import 'entries_controller.dart';
 
@@ -18,7 +15,8 @@ class ImportExportController extends GetxController {
   // حالة التصدير
   final Rx<ExportFilterType> exportFilterType = ExportFilterType.all.obs;
   final RxString selectedCustomer = ''.obs;
-  final Rx<DateTime> fromDate = Rx<DateTime>(DateTime.now().subtract(const Duration(days: 30)));
+  final Rx<DateTime> fromDate =
+      Rx<DateTime>(DateTime.now().subtract(const Duration(days: 30)));
   final Rx<DateTime> toDate = Rx<DateTime>(DateTime.now());
   final RxBool isExporting = false.obs;
   final RxBool isImporting = false.obs;
@@ -27,6 +25,8 @@ class ImportExportController extends GetxController {
   final RxInt importedCount = 0.obs;
   final RxList<String> importErrors = <String>[].obs;
   final RxBool showImportResult = false.obs;
+
+  bool get canWrite => Get.find<AuthService>().canWrite;
 
   List<String> get availableCustomers =>
       Get.find<EntriesController>().customerNames;
@@ -45,23 +45,18 @@ class ImportExportController extends GetxController {
 
     if (exportFilterType.value == ExportFilterType.period ||
         exportFilterType.value == ExportFilterType.customerPeriod) {
-     
-        filtered = filtered
-            .where((e) => !e.date.isBefore(fromDate.value))
-            .toList();
-     
-     
-        final endOfDay = DateTime(
-          toDate.value.year,
-          toDate.value.month,
-          toDate.value.day,
-          23,
-          59,
-          59,
-        );
-        filtered =
-            filtered.where((e) => !e.date.isAfter(endOfDay)).toList();
-      
+      filtered =
+          filtered.where((e) => !e.date.isBefore(fromDate.value)).toList();
+
+      final endOfDay = DateTime(
+        toDate.value.year,
+        toDate.value.month,
+        toDate.value.day,
+        23,
+        59,
+        59,
+      );
+      filtered = filtered.where((e) => !e.date.isAfter(endOfDay)).toList();
     }
 
     filtered.sort((a, b) => b.date.compareTo(a.date));
@@ -82,13 +77,14 @@ class ImportExportController extends GetxController {
     }
   }
 
-
   /// تصدير للموبايل - يستخدم FilePicker
   Future<void> exportToExcelMobile() async {
     final entries = filteredEntries;
     if (entries.isEmpty) {
-     
-      showMsgDialog(message: 'لا توجد قيود مطابقة للفلتر المحدد',type: MsgType.warning);
+      showMsgDialog(
+        message: 'لا توجد قيود مطابقة للفلتر المحدد',
+        type: MsgType.warning,
+      );
       return;
     }
 
@@ -96,8 +92,7 @@ class ImportExportController extends GetxController {
     try {
       final bytes = await ExcelService.exportEntries(entries: entries);
       if (bytes == null) {
-        
-        showMsgDialog(message: 'فشل إنشاء ملف Excel',type: MsgType.error);
+        showMsgDialog(message: 'فشل إنشاء ملف Excel', type: MsgType.error);
         return;
       }
 
@@ -110,13 +105,14 @@ class ImportExportController extends GetxController {
       );
 
       if (savePath != null) {
-        
-        showMsgDialog(message: 'تم حفظ الملف:\n$savePath',type: MsgType.success);
+        showMsgDialog(
+          message: 'تم حفظ الملف:\n$savePath',
+          type: MsgType.success,
+        );
       }
     } catch (e) {
       if (kDebugMode) debugPrint('Export error: $e');
-      
-      showMsgDialog(message:'حدث خطأ أثناء التصدير' ,type: MsgType.error);
+      showMsgDialog(message: 'حدث خطأ أثناء التصدير', type: MsgType.error);
     } finally {
       isExporting.value = false;
     }
@@ -128,6 +124,19 @@ class ImportExportController extends GetxController {
   }
 
   Future<void> importFromExcel() async {
+    final authService = Get.find<AuthService>();
+    if (!authService.isLoggedIn) {
+      showMsgDialog(message: 'يجب تسجيل الدخول أولاً', type: MsgType.error);
+      return;
+    }
+    if (!authService.canWrite) {
+      showMsgDialog(
+        message: 'حسابك في وضع القراءة فقط، لا تملك صلاحية استيراد قيود جديدة.',
+        type: MsgType.warning,
+      );
+      return;
+    }
+
     isImporting.value = true;
     showImportResult.value = false;
     importErrors.clear();
@@ -147,8 +156,10 @@ class ImportExportController extends GetxController {
 
       final file = result.files.first;
       if (file.bytes == null) {
-     
-        showMsgDialog(message: 'لم يتم قراءة الملف بشكل صحيح',type: MsgType.error);
+        showMsgDialog(
+          message: 'لم يتم قراءة الملف بشكل صحيح',
+          type: MsgType.error,
+        );
         isImporting.value = false;
         return;
       }
@@ -162,22 +173,14 @@ class ImportExportController extends GetxController {
         return;
       }
 
-      // أضف القيود إلى قاعدة البيانات
       final entriesController = Get.find<EntriesController>();
-      final userId = Get.find<AuthService>().user.value!.uid;
-
-      if (Get.find<AuthService>().isLoggedIn) {
-        
-        showMsgDialog(message: 'يجب تسجيل الدخول أولاً',type: MsgType.error);
-        isImporting.value = false;
-        return;
-      }
+      final workspaceId = authService.activeWorkspaceId;
 
       int added = 0;
       int failed = 0;
       for (final entry in importResult.entries) {
         try {
-          final success = await entriesController.addEntry(userId, entry);
+          final success = await entriesController.addEntry(workspaceId, entry);
           if (success) {
             added++;
           } else {
@@ -196,13 +199,17 @@ class ImportExportController extends GetxController {
       showImportResult.value = true;
 
       if (added > 0) {
-        
-        showMsgDialog(message:'تم إضافة $added قيد من الملف' ,type: MsgType.success);
+        showMsgDialog(
+          message: 'تم إضافة $added قيد من الملف',
+          type: MsgType.success,
+        );
       }
     } catch (e) {
       if (kDebugMode) debugPrint('Import error: $e');
-      
-      showMsgDialog(message: 'حدث خطأ أثناء الاستيراد: $e',type: MsgType.error);
+      showMsgDialog(
+        message: 'حدث خطأ أثناء الاستيراد: $e',
+        type: MsgType.error,
+      );
     } finally {
       isImporting.value = false;
     }
@@ -212,7 +219,7 @@ class ImportExportController extends GetxController {
     exportFilterType.value = ExportFilterType.all;
     selectedCustomer.value = '';
     fromDate.value = DateTime.now().subtract(const Duration(days: 30));
-    toDate.value = (DateTime.now());
+    toDate.value = DateTime.now();
   }
 
   void resetImportResult() {

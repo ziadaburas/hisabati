@@ -79,16 +79,15 @@ class SyncStatusBar extends GetView<SyncService> {
             if (showSyncButton)
               GestureDetector(
                 onTap: () {
-                  final userId = Get.find<AuthService>().user.value!.uid;
-                  if (userId != null) {
-                    // ignore: avoid_single_cascade_in_expression_statements
-                    Get.find<AuthService>()..refreshToken().then((_) {
-                      controller.syncNow(userId);
-                    });
+                  final auth = Get.find<AuthService>();
+                  final workspaceId = auth.activeWorkspaceId;
+                  if (workspaceId.isNotEmpty) {
+                    controller.syncNow(workspaceId);
                   }
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.25),
                     borderRadius: BorderRadius.circular(10),

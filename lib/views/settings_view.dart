@@ -162,6 +162,32 @@ class SettingsView extends GetView<SettingsController> {
                                       color: isDark ? AppColors.darkTextSecondary : AppColors.mediumGray,
                                     ),
                                   ),
+                                  if (user != null) ...[
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: (user.isReadOnly
+                                                ? Colors.blue
+                                                : AppColors.primaryMedium)
+                                            .withOpacity(0.12),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        user.permissionDisplayName,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: user.isReadOnly
+                                              ? Colors.blue.shade700
+                                              : AppColors.primaryMedium,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -171,7 +197,7 @@ class SettingsView extends GetView<SettingsController> {
                     }),
 
                     const SizedBox(height: 24),
-                    _buildSectionHeader('النسخ الاحتياطي', Icons.backup_rounded, isDark),
+                    _buildSectionHeader('المزامنة والنسخ الاحتياطي', Icons.backup_rounded, isDark),
                     const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
@@ -183,13 +209,89 @@ class SettingsView extends GetView<SettingsController> {
                       ),
                       child: Column(
                         children: [
+                          Obx(() {
+                            final enabled = controller
+                                .syncController.isAutoSyncEnabled.value;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: (enabled
+                                              ? AppColors.primaryMedium
+                                              : AppColors.mediumGray)
+                                          .withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      enabled
+                                          ? Icons.sync_rounded
+                                          : Icons.sync_disabled_rounded,
+                                      color: enabled
+                                          ? AppColors.primaryMedium
+                                          : AppColors.mediumGray,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'المزامنة التلقائية',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 14,
+                                            color: isDark
+                                                ? AppColors.darkTextPrimary
+                                                : AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        Text(
+                                          enabled
+                                              ? 'مفعّلة — تتم المزامنة تلقائياً عند التعديل أو توفر الإنترنت'
+                                              : 'متوقفة — يمكنك المزامنة يدوياً من زر المزامنة',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: isDark
+                                                ? AppColors.darkTextSecondary
+                                                : AppColors.mediumGray,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Switch.adaptive(
+                                    value: enabled,
+                                    activeColor: AppColors.primaryMedium,
+                                    onChanged: controller.toggleAutoSync,
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                          Divider(
+                            color: isDark
+                                ? AppColors.darkDivider
+                                : AppColors.lightGray,
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                          ),
                           _buildActionTile(
                             icon: Icons.cloud_download_rounded,
                             title: 'استعادة السحابة',
                             subtitle: 'استبدال البيانات المحلية ببيانات السحابة الأخيرة',
                             color: AppColors.primaryMedium,
                             isDark: isDark,
-                            // استدعاء من Controller
                             onTap: () => controller.confirmCloudRestore(isDark),
                           ),
                         ],
@@ -256,33 +358,41 @@ class SettingsView extends GetView<SettingsController> {
                         boxShadow: isDark ? null : AppShadows.cardShadow,
                         border: isDark ? Border.all(color: AppColors.darkDivider) : null,
                       ),
-                      child: Column(
-                        children: [
-                          _buildActionTile(
-                            icon: Icons.delete_sweep_rounded,
-                            title: 'حذف البيانات المحلية',
-                            subtitle: 'حذف جميع القيود المخزنة على الجهاز',
-                            color: Colors.orange,
-                            isDark: isDark,
-                            // استدعاء من Controller
-                            onTap: () => controller.confirmDeleteLocalData(isDark),
-                          ),
-                          Divider(
-                              color: isDark ? AppColors.darkDivider : AppColors.lightGray,
-                              height: 1,
-                              indent: 16,
-                              endIndent: 16),
-                          _buildActionTile(
-                            icon: Icons.cloud_off_rounded,
-                            title: 'حذف البيانات السحابية',
-                            subtitle: 'حذف جميع البيانات من Google Drive',
-                            color: AppColors.error,
-                            isDark: isDark,
-                            // استدعاء من Controller
-                            onTap: () => controller.confirmDeleteCloudData(isDark),
-                          ),
-                        ],
-                      ),
+                      child: Obx(() {
+                        final isOwner = controller.authService.isOwner;
+                        return Column(
+                          children: [
+                            _buildActionTile(
+                              icon: Icons.delete_sweep_rounded,
+                              title: 'حذف البيانات المحلية',
+                              subtitle: 'حذف جميع القيود المخزنة على الجهاز',
+                              color: Colors.orange,
+                              isDark: isDark,
+                              onTap: () =>
+                                  controller.confirmDeleteLocalData(isDark),
+                            ),
+                            if (isOwner) ...[
+                              Divider(
+                                  color: isDark
+                                      ? AppColors.darkDivider
+                                      : AppColors.lightGray,
+                                  height: 1,
+                                  indent: 16,
+                                  endIndent: 16),
+                              _buildActionTile(
+                                icon: Icons.cloud_off_rounded,
+                                title: 'حذف البيانات السحابية',
+                                subtitle:
+                                    'حذف جميع البيانات من Google Sheets و Drive',
+                                color: AppColors.error,
+                                isDark: isDark,
+                                onTap: () =>
+                                    controller.confirmDeleteCloudData(isDark),
+                              ),
+                            ],
+                          ],
+                        );
+                      }),
                     ),
 
                     const SizedBox(height: 24),

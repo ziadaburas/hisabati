@@ -23,8 +23,9 @@ class HomeView extends StatelessWidget {
     final homeController = Get.find<HomeController>();
     final entriesController = Get.find<EntriesController>();
     final syncController = Get.find<SyncService>();
+    final authService = Get.find<AuthService>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final user = Get.find<AuthService>().user.value!;
+
     return WillPopScope(
       onWillPop: () async {
         final shouldExit = await _showExitConfirmDialog(context);
@@ -35,84 +36,115 @@ class HomeView extends StatelessWidget {
       },
       child: Directionality(
         textDirection: ui.TextDirection.rtl,
-        child: Obx(() => Scaffold(
-              backgroundColor:
-                  isDark ? AppColors.darkBackground : AppColors.background,
-              drawer: AppDrawer(
-                currentIndex: homeController.currentTabIndex.value,
-                onItemSelected: homeController.changeTab,
-              ),
-              body: Builder(builder: (ctx) {
-                return Column(
-                  children: [
-                    //_buildAppBar(context, homeController, authController, entriesController),
-                    // تأكد من استدعاء الكنترولرز هنا
+        child: Obx(() {
+          final user = authService.user.value;
+          final canWrite = authService.canWrite;
+          final isReadOnly = authService.isReadOnly;
 
-                    Obx(() {
-                      final isSyncingData = syncController.isSyncing.value;
+          return Scaffold(
+            backgroundColor:
+                isDark ? AppColors.darkBackground : AppColors.background,
+            drawer: AppDrawer(
+              currentIndex: homeController.currentTabIndex.value,
+              onItemSelected: homeController.changeTab,
+            ),
+            body: Builder(builder: (ctx) {
+              return Column(
+                children: [
+                  Obx(() {
+                    final isSyncingData = syncController.isSyncing.value;
+                    final subtitle = user == null
+                        ? null
+                        : user.isInvited
+                            ? '${user.shortPermissionLabel}${user.ownerName != null && user.ownerName!.isNotEmpty ? " • حساب ${user.ownerName}" : ""}'
+                            : user.email;
 
-                      return CustomAppBar(
-                        // القائمة
-                        onDrawerPressed: () => Scaffold.of(ctx).openDrawer(),
-                        drawerIcon: Icons.menu_rounded,
-                        drawerTooltip: 'افتح القائمة',
-
-                        // المستخدم
-                        profileWidget: user?.photoUrl.isNotEmpty == true
-                            ? Image.network(user!.photoUrl, fit: BoxFit.cover)
-                            : Container(
-                                color: Colors.white.withOpacity(0.15),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  user?.displayName.isNotEmpty == true
-                                      ? user!.displayName[0].toUpperCase()
-                                      : '?',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
+                    return CustomAppBar(
+                      onDrawerPressed: () => Scaffold.of(ctx).openDrawer(),
+                      drawerIcon: Icons.menu_rounded,
+                      drawerTooltip: 'افتح القائمة',
+                      profileWidget: user?.photoUrl.isNotEmpty == true
+                          ? Image.network(user!.photoUrl, fit: BoxFit.cover)
+                          : Container(
+                              color: Colors.white.withOpacity(0.15),
+                              alignment: Alignment.center,
+                              child: Text(
+                                user?.displayName.isNotEmpty == true
+                                    ? user!.displayName[0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
                                 ),
                               ),
-                        welcomeText:
-                            'مرحباً، ${user?.displayName ?? 'المستخدم'}',
-                        emailText: user?.email,
-
-                        // الإجراء (تم تغيير المسميات هنا لتعمل مع التعديل الجديد)
-                        actionIcon: Icons.cloud_sync_rounded,
-                        actionTooltip: 'مزامنة البيانات',
-                        isActionLoading: isSyncingData, // بدلاً من isSyncing
-                        onActionPressed: () {
-                          // بدلاً من onSyncPressed
-                          final userId = user?.uid;
-                          if (userId != null) {
-                          Get.find<AuthService>().refreshToken().then((_) {
-                              syncController.syncNow(userId);
-                            });
-                          }
-                        },
-
-                        // الرصيد
-                        balanceHeader: BalanceHeader(
-                          totalCredit: entriesController.totalCredit,
-                          totalDebit: entriesController.totalDebit,
-                        ),
-                      );
-                    }),
-                    const SyncStatusBar(),
-                    
-                    Expanded(
-                      child: _buildTabContent(
-                          homeController.currentTabIndex.value),
+                            ),
+                      welcomeText: 'مرحباً، ${user?.displayName ?? 'المستخدم'}',
+                      emailText: subtitle,
+                      actionIcon: Icons.cloud_sync_rounded,
+                      actionTooltip:
+                          canWrite ? 'مزامنة البيانات' : 'تحديث البيانات',
+                      isActionLoading: isSyncingData,
+                      onActionPressed: () {
+                        final workspaceId = authService.activeWorkspaceId;
+                        if (workspaceId.isNotEmpty) {
+                          syncController.syncNow(workspaceId);
+                        }
+                      },
+                      balanceHeader: BalanceHeader(
+                        totalCredit: entriesController.totalCredit,
+                        totalDebit: entriesController.totalDebit,
+                      ),
+                    );
+                  }),
+                  if (isReadOnly)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 7,
+                      ),
+                      color: Colors.blue.shade800.withOpacity(0.92),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.visibility_rounded,
+                            color: Colors.white,
+                            size: 15,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'أنت في وضع القراءة فقط — يمكنك عرض البيانات وتصدير التقارير فقط',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                );
-              }),
-              bottomNavigationBar: _buildBottomNav(context, homeController),
-              floatingActionButton: _buildFAB(homeController),
-              floatingActionButtonLocation:
-                  FloatingActionButtonLocation.centerDocked,
-            )),
+                  const SyncStatusBar(),
+                  Expanded(
+                    child: _buildTabContent(
+                      homeController.currentTabIndex.value,
+                    ),
+                  ),
+                ],
+              );
+            }),
+            bottomNavigationBar: _buildBottomNav(
+              context,
+              homeController,
+              hasFab: canWrite,
+            ),
+            floatingActionButton: canWrite ? _buildFAB(homeController) : null,
+            floatingActionButtonLocation:
+                FloatingActionButtonLocation.centerDocked,
+          );
+        }),
       ),
     );
   }
@@ -129,10 +161,13 @@ class HomeView extends StatelessWidget {
     }
   }
 
-  Widget _buildBottomNav(BuildContext context, HomeController homeController) {
+  Widget _buildBottomNav(
+    BuildContext context,
+    HomeController homeController, {
+    required bool hasFab,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // فقط القيود والعملاء
     final tabs = [
       {'icon': Icons.receipt_long_rounded, 'label': 'القيود', 'index': 1},
       {'icon': Icons.people_rounded, 'label': 'العملاء', 'index': 3},
@@ -157,7 +192,6 @@ class HomeView extends StatelessWidget {
             top: false,
             child: Row(
               children: [
-                // القيود (يسار)
                 Expanded(
                   child: _buildNavItem(
                     tabs[0]['icon'] as IconData,
@@ -167,9 +201,7 @@ class HomeView extends StatelessWidget {
                     () => homeController.changeTab(1),
                   ),
                 ),
-                // مساحة FAB
-                const SizedBox(width: 70),
-                // العملاء (يمين)
+                if (hasFab) const SizedBox(width: 70),
                 Expanded(
                   child: _buildNavItem(
                     tabs[1]['icon'] as IconData,
@@ -187,7 +219,11 @@ class HomeView extends StatelessWidget {
   }
 
   Widget _buildNavItem(
-      IconData icon, String label, bool isActive, VoidCallback onTap) {
+    IconData icon,
+    String label,
+    bool isActive,
+    VoidCallback onTap,
+  ) {
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -271,8 +307,11 @@ class HomeView extends StatelessWidget {
                   color: AppColors.primaryDark.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.exit_to_app_rounded,
-                    color: AppColors.primaryDark, size: 22),
+                child: const Icon(
+                  Icons.exit_to_app_rounded,
+                  color: AppColors.primaryDark,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Text(
@@ -297,19 +336,22 @@ class HomeView extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('إلغاء',
-                  style: TextStyle(color: AppColors.mediumGray)),
+              child: const Text(
+                'إلغاء',
+                style: TextStyle(color: AppColors.mediumGray),
+              ),
             ),
-            const SizedBox(width: 80,),
+            const SizedBox(width: 80),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.error,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
-              child: const Text('خروج', style: TextStyle()),
+              child: const Text('خروج'),
             ),
           ],
         ),

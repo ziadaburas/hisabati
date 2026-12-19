@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hisabati/controllers/dialog_helper.dart';
+import 'package:hisabati/core/exts.dart';
 import 'package:hisabati/services/auth_service.dart';
 import '../models/entry_model.dart';
 import 'entries_controller.dart';
 
 class AddEntryController extends GetxController {
   AddEntryController({this.editEntry, this.presetCustomerName});
-  final String? presetCustomerName; // سطر زيادة لحفظ الاسم الممرر
+  final String? presetCustomerName;
   final formKey = GlobalKey<FormState>();
+
+  final itemNameController = TextEditingController();
+  final quantityController = TextEditingController(text: '1');
   final amountController = TextEditingController();
+  final paymentTypeController = TextEditingController();
   final noteController = TextEditingController();
   final customerController = TextEditingController();
 
-  final RxBool isCredit = true.obs;
+  final RxBool isCredit = true.obs; // true = دخل, false = خرج
   final Rx<DateTime> selectedDate = DateTime.now().obs;
   final RxBool isSaving = false.obs;
   final RxBool showCustomerSuggestions = false.obs;
@@ -21,7 +26,8 @@ class AddEntryController extends GetxController {
 
   EntryModel? editEntry;
   bool get isEditing => editEntry != null;
-  // 1. إضافة مصفوفات RxList للمقترحات
+  bool get canWrite => Get.find<AuthService>().canWrite;
+
   final RxList<String> filteredCustomers = <String>[].obs;
   final RxList<String> filteredNotes = <String>[].obs;
 
@@ -34,19 +40,19 @@ class AddEntryController extends GetxController {
       initForCustomer(presetCustomerName!);
     }
     Future.microtask(() {
-    filteredCustomers.assignAll(customerSuggestions);
-    filteredNotes.assignAll(noteSuggestions);
-  });
-    
+      filteredCustomers.assignAll(customerSuggestions);
+      filteredNotes.assignAll(noteSuggestions);
+    });
   }
 
-  // 3. دوال التحديث (يمكنك حذف دوال getFilteredCustomers و getFilteredNotes القديمة)
   void updateFilteredCustomers(String text) {
     if (text.isEmpty) {
       filteredCustomers.assignAll(customerSuggestions);
     } else {
       filteredCustomers.assignAll(
-        customerSuggestions.where((s) => s.toLowerCase().contains(text.toLowerCase()))
+        customerSuggestions.where(
+          (s) => s.toLowerCase().contains(text.toLowerCase()),
+        ),
       );
     }
   }
@@ -56,14 +62,21 @@ class AddEntryController extends GetxController {
       filteredNotes.assignAll(noteSuggestions);
     } else {
       filteredNotes.assignAll(
-        noteSuggestions.where((s) => s.toLowerCase().contains(text.toLowerCase()))
+        noteSuggestions.where(
+          (s) => s.toLowerCase().contains(text.toLowerCase()),
+        ),
       );
     }
   }
+
   void initForEdit(EntryModel? entry) {
     editEntry = entry;
     if (entry != null) {
-      amountController.text = entry.amount.toString();
+      itemNameController.text = entry.itemName;
+      quantityController.text =
+          (entry.quantity > 0 ? entry.quantity : 1).toString();
+      amountController.text = entry.amount.formatAmount;
+      paymentTypeController.text = entry.paymentType;
       isCredit.value = entry.isCredit;
       selectedDate.value = entry.date;
       noteController.text = entry.note;
@@ -81,61 +94,73 @@ class AddEntryController extends GetxController {
   List<String> get noteSuggestions =>
       Get.find<EntriesController>().notesSuggestions;
 
-  List<String> getFilteredCustomers(String text) {
-    if (text.isEmpty) return customerSuggestions;
-    return customerSuggestions
-        .where((s) => s.toLowerCase().contains(text.toLowerCase()))
-        .toList();
-  }
+  List<String> get itemNameSuggestions =>
+      Get.find<EntriesController>().itemNameSuggestions;
 
-  List<String> getFilteredNotes(String text) {
-    if (text.isEmpty) return noteSuggestions;
-    return noteSuggestions
-        .where((s) => s.toLowerCase().contains(text.toLowerCase()))
-        .toList();
-  }
-
-  
+  List<String> get paymentTypeSuggestions =>
+      Get.find<EntriesController>().paymentTypeSuggestions;
 
   Future<bool> saveEntry(EntryModel? e) async {
-    if (!formKey.currentState!.validate()) return false;
-    if(
-      noteController.value.text.isEmpty ||
-      customerController.text.isEmpty
-    ){
-      showMsgDialog(message: "يرجى تعبئة كل الحقول",type: MsgType.error);
+    final authService = Get.find<AuthService>();
+    if (!authService.canWrite) {
+      showMsgDialog(
+        message: 'حسابك في وضع القراءة فقط، لا يمكنك إضافة أو تعديل القيود.',
+        type: MsgType.warning,
+      );
       return false;
     }
-    
+
+    if (!formKey.currentState!.validate()) return false;
+
+    final parsedQuantity = int.tryParse(quantityController.text.trim()) ?? 1;
+    final safeQuantity = parsedQuantity > 0 ? parsedQuantity : 1;
+
     isSaving.value = true;
 
     final entriesController = Get.find<EntriesController>();
-    final userId = Get.find<AuthService>().user.value!.uid;
+    final workspaceId = authService.activeWorkspaceId;
+    if (workspaceId.isEmpty) {
+      isSaving.value = false;
+      return false;
+    }
 
-    var entry =  EntryModel(
+    final parsedAmount = parseFormattedInt(amountController.text);
+    if (parsedAmount == null || parsedAmount <= 0) {
+      isSaving.value = false;
+      return false;
+    }
+
+    var entry = EntryModel(
       id: isEditing ? editEntry!.id : '',
-      amount: int.parse(amountController.text),
+      amount: parsedAmount,
       isCredit: isCredit.value,
       date: selectedDate.value,
       note: noteController.text.trim(),
       customerName: customerController.text.trim(),
+      itemName: itemNameController.text.trim(),
+      quantity: safeQuantity,
+      paymentType: paymentTypeController.text.trim(),
     );
-    if(e != null){
-      entry =  e.copyWith(
-      id: isEditing ? editEntry!.id : '',
-      amount: int.parse(amountController.text),
-      isCredit: isCredit.value,
-      date: selectedDate.value,
-      note: noteController.text.trim(),
-      customerName: customerController.text.trim(),
-    );
+
+    if (e != null) {
+      entry = e.copyWith(
+        id: isEditing ? editEntry!.id : '',
+        amount: parsedAmount,
+        isCredit: isCredit.value,
+        date: selectedDate.value,
+        note: noteController.text.trim(),
+        customerName: customerController.text.trim(),
+        itemName: itemNameController.text.trim(),
+        quantity: safeQuantity,
+        paymentType: paymentTypeController.text.trim(),
+      );
     }
 
     bool success;
     if (isEditing) {
-      success = await entriesController.updateEntry(userId, entry);
+      success = await entriesController.updateEntry(workspaceId, entry);
     } else {
-      success = await entriesController.addEntry(userId, entry);
+      success = await entriesController.addEntry(workspaceId, entry);
     }
 
     isSaving.value = false;
@@ -153,7 +178,10 @@ class AddEntryController extends GetxController {
 
   @override
   void onClose() {
+    itemNameController.dispose();
+    quantityController.dispose();
     amountController.dispose();
+    paymentTypeController.dispose();
     noteController.dispose();
     customerController.dispose();
     super.onClose();

@@ -162,7 +162,7 @@ Future<void> showMsgDialog({required dynamic message, MsgType type = MsgType.msg
           ],
         ),
         content: Text(
-          message,
+          message.toString(),
           style: const TextStyle( fontSize: 14, height: 1.5),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../controllers/dialog_helper.dart';
+import '../core/exts.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../controllers/add_entry_controller.dart';
 import '../models/entry_model.dart';
@@ -15,16 +17,55 @@ class AddEntryView extends StatelessWidget {
 
   AddEntryView({super.key, this.editEntry, this.presetCustomerName});
   var isDark = false;
+
   @override
   Widget build(BuildContext context) {
     isDark = Theme.of(context).brightness == Brightness.dark;
+    final authService = Get.find<AuthService>();
 
-    final controller = Get.put(AddEntryController(editEntry: editEntry,presetCustomerName: presetCustomerName));
-    // if (editEntry != null) {
-    //   controller.initForEdit(editEntry);
-    // } else if (presetCustomerName != null) {
-    //   controller.initForCustomer(presetCustomerName!);
-    // }
+    if (!authService.canWrite) {
+      return Directionality(
+        textDirection: ui.TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor:
+              isDark ? AppColors.darkBackground : AppColors.background,
+          appBar: AppBar(
+            backgroundColor: AppColors.primaryMedium,
+            foregroundColor: Colors.white,
+            title: const Text('صلاحية محدودة'),
+          ),
+          body: const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lock_outline_rounded,
+                      size: 64, color: Colors.orange),
+                  SizedBox(height: 16),
+                  Text(
+                    'وضع القراءة فقط',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'لا تملك صلاحية إضافة أو تعديل القيود في هذا الحساب.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final controller = Get.put(
+      AddEntryController(
+        editEntry: editEntry,
+        presetCustomerName: presetCustomerName,
+      ),
+    );
 
     return Directionality(
       textDirection: ui.TextDirection.rtl,
@@ -43,7 +84,7 @@ class AddEntryView extends StatelessWidget {
         body: SingleChildScrollView(
           child: Column(
             children: [
-              // Credit/Debit Toggle
+              // ===== دخل / خرج Toggle =====
               Container(
                 width: double.infinity,
                 color: AppColors.primaryMedium,
@@ -81,7 +122,7 @@ class AddEntryView extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'لي',
+                                      'دخل',
                                       style: TextStyle(
                                         color: controller.isCredit.value
                                             ? Colors.white
@@ -120,7 +161,7 @@ class AddEntryView extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'عليا',
+                                      'خرج',
                                       style: TextStyle(
                                         color: !controller.isCredit.value
                                             ? Colors.white
@@ -146,101 +187,247 @@ class AddEntryView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Amount
-                      _buildLabel('المبلغ *'),
-                      const SizedBox(height: 8),
-                      Obx(() => TextFormField(
-                            controller: controller.amountController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true),
-                            style: const TextStyle(
-                                fontSize: 22, fontWeight: FontWeight.bold),
-                            textDirection: ui.TextDirection.ltr,
-                            textAlign: ui.TextAlign.left,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly
-                            ],
-                            decoration: InputDecoration(
-                              hintText: ' المبلغ',
-                              hintStyle: TextStyle(color: Colors.grey.shade400),
-                              suffixIcon: Container(
-                                width: 48,
-                                alignment: Alignment.center,
-                                child: Text(
-                                  '\$',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: controller.isCredit.value
-                                        ? AppColors.success
-                                        : AppColors.error,
-                                  ),
+                      // ===== الصنف + الكمية في نفس السطر =====
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildLabel('الصنف'),
+                                const SizedBox(height: 8),
+                                CustomSuggestionField(
+                                  controller: controller.itemNameController,
+                                  hintText: 'أدخل الصنف',
+                                  prefixIcon: Icons.category_rounded,
+                                  suggestions: controller.itemNameSuggestions,
+                                  isDark: isDark,
                                 ),
-                              ),
-                              filled: true,
-                              fillColor: isDark ? AppColors.darkCard : null,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                    color: isDark
-                                        ? AppColors.darkDivider
-                                        : Colors.grey.shade200),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                    color: Color(0xFF1565C0), width: 2),
-                              ),
+                              ],
                             ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'الرجاء إدخال المبلغ';
-                              }
-                              final amount = double.tryParse(value);
-                              if (amount == null || amount <= 0) {
-                                return 'الرجاء إدخال مبلغ صحيح';
-                              }
-                              return null;
-                            },
-                          )),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildLabel('الكمية'),
+                                const SizedBox(height: 8),
+                                TextFormField(
+                                  controller: controller.quantityController,
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  decoration: InputDecoration(
+                                    hintText: '1',
+                                    hintStyle:
+                                        TextStyle(color: Colors.grey.shade400),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 14,
+                                    ),
+                                    prefixIcon: const Icon(
+                                      Icons.numbers_rounded,
+                                      color: AppColors.primaryLight,
+                                      size: 20,
+                                    ),
+                                    filled: true,
+                                    fillColor: isDark
+                                        ? AppColors.darkCard
+                                        : Colors.white,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(
+                                        color: isDark
+                                            ? AppColors.darkDivider
+                                            : Colors.grey.shade200,
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF1565C0),
+                                        width: 2,
+                                      ),
+                                    ),
+                                  ),
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return 'أدخل الكمية';
+                                    }
+                                    final qty = int.tryParse(value.trim());
+                                    if (qty == null || qty <= 0) {
+                                      return 'كمية غير صحيحة';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 18),
 
-                      // Customer Name
+                      // ===== المبلغ + نوع الدفع في نفس السطر =====
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildLabel('المبلغ *'),
+                                const SizedBox(height: 8),
+                                Obx(() => TextFormField(
+                                      controller: controller.amountController,
+                                      keyboardType: TextInputType.number,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      textDirection: ui.TextDirection.ltr,
+                                      textAlign: ui.TextAlign.left,
+                                      inputFormatters: [
+                                        ThousandsSeparatorInputFormatter(),
+                                      ],
+                                      decoration: InputDecoration(
+                                        hintText: 'المبلغ',
+                                        hintStyle: TextStyle(
+                                          color: Colors.grey.shade400,
+                                        ),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 14,
+                                        ),
+                                        suffixIconConstraints:
+                                            const BoxConstraints(
+                                          minWidth: 36,
+                                          minHeight: 48,
+                                        ),
+                                        suffixIcon: Container(
+                                          width: 36,
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            '\$',
+                                            style: TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.bold,
+                                              color: controller.isCredit.value
+                                                  ? AppColors.success
+                                                  : AppColors.error,
+                                            ),
+                                          ),
+                                        ),
+                                        filled: true,
+                                        fillColor: isDark
+                                            ? AppColors.darkCard
+                                            : Colors.white,
+                                        border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: BorderSide.none,
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: BorderSide(
+                                            color: isDark
+                                                ? AppColors.darkDivider
+                                                : Colors.grey.shade200,
+                                          ),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: const BorderSide(
+                                            color: Color(0xFF1565C0),
+                                            width: 2,
+                                          ),
+                                        ),
+                                      ),
+                                      validator: (value) {
+                                        if (value == null || value.isEmpty) {
+                                          return 'أدخل المبلغ';
+                                        }
+                                        final amount = parseFormattedInt(value);
+                                        if (amount == null || amount <= 0) {
+                                          return 'مبلغ غير صحيح';
+                                        }
+                                        return null;
+                                      },
+                                    )),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildLabel('نوع الدفع'),
+                                const SizedBox(height: 8),
+                                CustomSuggestionField(
+                                  controller: controller.paymentTypeController,
+                                  hintText: 'نقدي، تحويل...',
+                                  prefixIcon: Icons.payment_rounded,
+                                  suggestions:
+                                      controller.paymentTypeSuggestions,
+                                  isDark: isDark,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // ===== اسم العميل =====
                       _buildLabel('اسم العميل'),
                       const SizedBox(height: 8),
                       CustomSuggestionField(
                         controller: controller.customerController,
-                        hintText: 'أدخل اسم العميل ',
+                        hintText: 'أدخل اسم العميل',
                         prefixIcon: Icons.person_rounded,
-                        suggestions: controller
-                            .customerSuggestions, // تمرير القائمة الأصلية فقط
+                        suggestions: controller.customerSuggestions,
                         isDark: isDark,
                       ),
-                      // _buildCustomerField(controller),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 18),
 
-                      // Date
-                      // Date
-                      _buildLabel('التاريخ والوقت *'), // تم تغيير العنوان
+                      // ===== التاريخ والوقت =====
+                      _buildLabel('التاريخ والوقت *'),
                       const SizedBox(height: 8),
                       Obx(() => CustomDateTimePicker(
-      selectedDate: controller.selectedDate.value,
-      isDark: isDark,
-      includeTime: true, // اجعلها false إذا كنت تريد تاريخ فقط بدون وقت
-      onChanged: (newDate) {
-        controller.selectedDate.value = newDate;
-      },
-    )),
+                            selectedDate: controller.selectedDate.value,
+                            isDark: isDark,
+                            includeTime: true,
+                            onChanged: (newDate) {
+                              controller.selectedDate.value = newDate;
+                            },
+                          )),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 18),
 
-                      // Note
+                      // ===== الملاحظة =====
                       _buildLabel('الملاحظة'),
                       const SizedBox(height: 8),
                       CustomSuggestionField(
@@ -249,11 +436,11 @@ class AddEntryView extends StatelessWidget {
                         prefixIcon: Icons.note_rounded,
                         suggestions: controller.noteSuggestions,
                         isDark: isDark,
-                        maxLines: 2, // تحديد عدد الأسطر
+                        maxLines: 2,
                       ),
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 30),
 
-                      // Save Button
+                      // ===== زر الحفظ =====
                       SizedBox(
                         width: double.infinity,
                         height: 54,
@@ -265,10 +452,12 @@ class AddEntryView extends StatelessWidget {
                                           await controller.saveEntry(editEntry);
                                       if (success) {
                                         Get.back();
-                                        
-                                        showMsgDialog(message:controller.isEditing
+                                        showMsgDialog(
+                                          message: controller.isEditing
                                               ? 'تم تحديث القيد'
-                                              : 'تم إضافة القيد' ,type: MsgType.success);
+                                              : 'تم إضافة القيد',
+                                          type: MsgType.success,
+                                        );
                                       }
                                     },
                               style: ElevatedButton.styleFrom(
@@ -333,7 +522,6 @@ class AddEntryView extends StatelessWidget {
       style: const TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        //color: AppColors.primaryLight,
       ),
     );
   }

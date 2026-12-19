@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/exts.dart';
 import '../models/entry_model.dart';
 import '../theme/app_theme.dart';
 
@@ -48,11 +49,9 @@ class CustomEntryTile extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-           
           ),
           child: Row(
             children: [
-              // أيقونة السهم
               Container(
                 width: 40,
                 height: 40,
@@ -67,8 +66,6 @@ class CustomEntryTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-
-              // المحتوى الأوسط
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +73,6 @@ class CustomEntryTile extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // العنوان (لي أو عليا)
                         Text(
                           title,
                           style: TextStyle(
@@ -85,13 +81,9 @@ class CustomEntryTile extends StatelessWidget {
                             color: mainColor,
                           ),
                         ),
-
-                        // القيمة (ويدجت اختياري)
                         if (amountWidget != null) amountWidget!,
                       ],
                     ),
-
-                    // الصف السفلي (التاريخ والملاحظة - ويدجت اختياري)
                     if (bottomRow != null) ...[
                       const SizedBox(height: 4),
                       bottomRow!,
@@ -99,8 +91,6 @@ class CustomEntryTile extends StatelessWidget {
                   ],
                 ),
               ),
-
-              // زر الحذف (ويدجت اختياري)
               if (deleteWidget != null) ...[
                 const SizedBox(width: 4),
                 deleteWidget!,
@@ -115,14 +105,16 @@ class CustomEntryTile extends StatelessWidget {
 
 class CardEntryTile extends StatelessWidget {
   final EntryModel entry;
-  final VoidCallback? onTap; // دالة النقر
-  final VoidCallback? onDelete; // دالة الحذف
+  final VoidCallback? onTap;
+  final VoidCallback? onDelete;
+  final bool showDelete;
 
   const CardEntryTile({
     super.key,
     required this.entry,
     this.onTap,
     this.onDelete,
+    this.showDelete = true,
   });
 
   @override
@@ -131,6 +123,7 @@ class CardEntryTile extends StatelessWidget {
     final mainColor = entry.isCredit ? AppColors.success : AppColors.error;
     final subtitleColor =
         isDark ? AppColors.darkTextSecondary : Colors.grey.shade500;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: isDark ? 0 : 1,
@@ -148,12 +141,6 @@ class CardEntryTile extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            // border: Border(
-            //   right: BorderSide(
-            //     color: mainColor,
-            //     width: 4,
-            //   ),
-            // ),
           ),
           child: Row(
             children: [
@@ -180,25 +167,28 @@ class CardEntryTile extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          entry.customerName.isNotEmpty
-                              ? entry.customerName
-                              : 'بدون اسم',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            // color: mainColor,
+                        Flexible(
+                          child: Text(
+                            entry.customerName.isNotEmpty
+                                ? entry.customerName
+                                : 'بدون اسم',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         BackColorText(
-                          text: entry.isCredit ? 'لي' : 'عليا',
+                          text: entry.isCredit ? 'دخل' : 'خرج',
                           color: mainColor,
                           fontSize: 10,
                         ),
                         const Spacer(),
                         Text(
-                          '${entry.isCredit ? '+' : '-'}${entry.amount}',
+                          '${entry.isCredit ? '+' : '-'}${entry.amount.formatAmount}',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -207,14 +197,48 @@ class CardEntryTile extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (entry.itemName.isNotEmpty ||
+                        entry.paymentType.isNotEmpty ||
+                        entry.quantity > 1) ...[
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (entry.itemName.isNotEmpty)
+                            BackColorText(
+                              text:
+                                  '${entry.itemName} × ${entry.quantity > 0 ? entry.quantity : 1}',
+                              color: AppColors.primaryMedium,
+                              fontSize: 10.5,
+                            )
+                          else if (entry.quantity > 1)
+                            BackColorText(
+                              text: 'الكمية: ${entry.quantity}',
+                              color: AppColors.primaryMedium,
+                              fontSize: 10.5,
+                            ),
+                          if (entry.paymentType.isNotEmpty)
+                            BackColorText(
+                              text: entry.paymentType,
+                              color: Colors.blue.shade700,
+                              fontSize: 10.5,
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.calendar_today_rounded,
-                            size: 12, color: subtitleColor),
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: 12,
+                          color: subtitleColor,
+                        ),
                         const SizedBox(width: 4),
                         Text(
-                          entry.date.toString().split(" ").first,
+                          entry.date.toString().split(' ').first,
                           style: TextStyle(
                             fontSize: 12,
                             color: subtitleColor,
@@ -222,8 +246,11 @@ class CardEntryTile extends StatelessWidget {
                         ),
                         if (entry.note.isNotEmpty) ...[
                           const SizedBox(width: 10),
-                          Icon(Icons.note_rounded,
-                              size: 12, color: subtitleColor),
+                          Icon(
+                            Icons.note_rounded,
+                            size: 12,
+                            color: subtitleColor,
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
@@ -236,30 +263,36 @@ class CardEntryTile extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          Icon(
-                            // إذا كانت الحالة 0 فهي متزامنة، غير ذلك (1 أو 2) فهي معلقة
-                            entry.syncStatus == 0
-                                ? Icons.cloud_done_rounded
-                                : Icons.cloud_off_rounded,
-                            size: 16,
-                            color: entry.syncStatus == 0
-                                ? Colors.green
-                                : Colors.orange,
-                          )
-                        ],
+                        ] else
+                          const Spacer(),
+                        const SizedBox(width: 6),
+                        Icon(
+                          entry.syncStatus == 0
+                              ? Icons.cloud_done_rounded
+                              : Icons.cloud_off_rounded,
+                          size: 16,
+                          color:
+                              entry.syncStatus == 0 ? Colors.green : Colors.orange,
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: onDelete,
-                icon: Icon(Icons.delete_outline_rounded,
-                    color: Colors.red.shade300, size: 20),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              ),
+              if (showDelete && onDelete != null) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: onDelete,
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.red.shade300,
+                    size: 20,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                ),
+              ],
             ],
           ),
         ),
@@ -272,8 +305,13 @@ class BackColorText extends StatelessWidget {
   final String text;
   final Color color;
   final double fontSize;
-  const BackColorText(
-      {super.key, required this.text, required this.color, this.fontSize = 13});
+  const BackColorText({
+    super.key,
+    required this.text,
+    required this.color,
+    this.fontSize = 13,
+  });
+
   @override
   Widget build(BuildContext context) {
     return Container(

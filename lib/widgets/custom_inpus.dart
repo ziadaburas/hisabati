@@ -26,9 +26,47 @@ class CustomSuggestionField extends StatefulWidget {
 }
 
 class _CustomSuggestionFieldState extends State<CustomSuggestionField> {
-  // متغيرات الحالة الطبيعية بدلاً من Rx
+  final FocusNode _focusNode = FocusNode();
   bool _showSuggestions = false;
   List<String> _filteredSuggestions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChange);
+    FocusManager.instance.addListener(_handleGlobalFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (!_focusNode.hasFocus && _showSuggestions && mounted) {
+      // إغلاق القائمة تلقائياً عند فقدان التركيز (مع مهلة صغيرة لعدم إلغاء نقرة الاختيار إن وُجدت)
+      Future.microtask(() {
+        if (mounted && !_focusNode.hasFocus && _showSuggestions) {
+          final currentFocus = FocusManager.instance.primaryFocus;
+          if (currentFocus != null && currentFocus != _focusNode) {
+            setState(() => _showSuggestions = false);
+          }
+        }
+      });
+    }
+  }
+
+  void _handleGlobalFocusChange() {
+    if (!_showSuggestions || !mounted) return;
+    final currentFocus = FocusManager.instance.primaryFocus;
+    // إذا انتقل التركيز إلى أي حقل آخر، أخفِ اقتراحات هذا الحقل تلقائياً
+    if (currentFocus != null && currentFocus != _focusNode) {
+      setState(() => _showSuggestions = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_handleGlobalFocusChange);
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,11 +75,16 @@ class _CustomSuggestionFieldState extends State<CustomSuggestionField> {
       children: [
         TextFormField(
           controller: widget.controller,
+          focusNode: _focusNode,
           scrollPadding: const EdgeInsets.only(bottom: 250),
           maxLines: widget.maxLines,
           decoration: InputDecoration(
             hintText: widget.hintText,
             hintStyle: TextStyle(color: Colors.grey.shade400),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
             prefixIcon: Padding(
               padding: widget.maxLines > 1
                   ? const EdgeInsets.only(bottom: 24)
@@ -61,7 +104,6 @@ class _CustomSuggestionFieldState extends State<CustomSuggestionField> {
                         color: AppColors.primaryMedium,
                       ),
                       onPressed: () {
-                        // استخدام سياق الفلتر الطبيعي بدلاً من Get.context!
                         FocusScope.of(context).unfocus();
                         setState(() {
                           _showSuggestions = !_showSuggestions;
@@ -102,7 +144,7 @@ class _CustomSuggestionFieldState extends State<CustomSuggestionField> {
               _filteredSuggestions = widget.suggestions
                   .where((s) => s.toLowerCase().contains(widget.controller.text.toLowerCase()))
                   .toList();
-              _showSuggestions = true;
+              _showSuggestions = _filteredSuggestions.isNotEmpty;
             });
 
             final textLength = widget.controller.text.length;
@@ -113,7 +155,7 @@ class _CustomSuggestionFieldState extends State<CustomSuggestionField> {
             }
           },
         ),
-        
+
         if (_showSuggestions) _buildSuggestionsList(),
       ],
     );

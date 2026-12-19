@@ -101,7 +101,7 @@ class PdfService {
               children: [
 
                 _buildSummaryColumn(
-                  'إجمالي لي',
+                  'إجمالي الدخل',
                   amountFormatter.format(totalCredit),
                   PdfColors.green800,
                 ),
@@ -109,7 +109,7 @@ class PdfService {
                 pw.Container(width: 1, height: 40, color: PdfColors.grey400),
 
                 _buildSummaryColumn(
-                  'إجمالي عليّا',
+                  'إجمالي الخرج',
                   amountFormatter.format(totalDebit),
                   PdfColors.red800,
                 ),
@@ -129,12 +129,15 @@ class PdfService {
           pw.Table(
   border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
   columnWidths: {
-    0: const pw.FlexColumnWidth(2.2), // ملاحظة
-    1: const pw.FlexColumnWidth(1.8), // المبلغ
-    2: const pw.FlexColumnWidth(1.4), // النوع
-    3: const pw.FlexColumnWidth(1.8), // العميل
-    4: const pw.FlexColumnWidth(2.0), // التاريخ
-    5: const pw.FixedColumnWidth(25), // #
+    0: const pw.FlexColumnWidth(1.6), // ملاحظة
+    1: const pw.FlexColumnWidth(1.3), // نوع الدفع
+    2: const pw.FlexColumnWidth(1.4), // المبلغ
+    3: const pw.FlexColumnWidth(0.9), // النوع
+    4: const pw.FlexColumnWidth(0.8), // الكمية
+    5: const pw.FlexColumnWidth(1.5), // الصنف
+    6: const pw.FlexColumnWidth(1.4), // العميل
+    7: const pw.FlexColumnWidth(1.7), // التاريخ
+    8: const pw.FixedColumnWidth(22), // #
   },
   children: [
     // رأس الجدول
@@ -142,8 +145,11 @@ class PdfService {
       decoration: const pw.BoxDecoration(color: PdfColors.blue800),
       children: [
         _buildHeaderCell('ملاحظة', ttfBold),
+        _buildHeaderCell('نوع الدفع', ttfBold),
         _buildHeaderCell('المبلغ', ttfBold),
         _buildHeaderCell('النوع', ttfBold),
+        _buildHeaderCell('الكمية', ttfBold),
+        _buildHeaderCell('الصنف', ttfBold),
         _buildHeaderCell('العميل', ttfBold),
         _buildHeaderCell('التاريخ', ttfBold),
         _buildHeaderCell('#', ttfBold),
@@ -155,15 +161,18 @@ class PdfService {
       final isOdd = i % 2 == 0;
       final bgColor = isOdd ? PdfColors.grey100 : PdfColors.white;
       final typeColor = e.isCredit ? PdfColors.green800 : PdfColors.red800;
-      final typeText = e.isCredit ? 'لي' : 'عليّا';
+      final typeText = e.isCredit ? 'دخل' : 'خرج';
       final amountText = '${e.isCredit ? '+' : '-'}${amountFormatter.format(e.amount)}';
 
       return pw.TableRow(
         decoration: pw.BoxDecoration(color: bgColor),
         children: [
           _buildDataCell(e.note.isEmpty ? '-' : cleanText(e.note), ttf, PdfColors.grey700), // ملاحظة
+          _buildDataCell(e.paymentType.isEmpty ? '-' : cleanText(e.paymentType), ttf, PdfColors.blue800), // نوع الدفع
           _buildDataCell(amountText, ttfBold, typeColor), // المبلغ
           _buildDataCell(typeText, ttfBold, typeColor), // النوع
+          _buildDataCell('${e.quantity > 0 ? e.quantity : 1}', ttf, PdfColors.grey800), // الكمية
+          _buildDataCell(e.itemName.isEmpty ? '-' : cleanText(e.itemName), ttf, PdfColors.grey800), // الصنف
           _buildDataCell(e.customerName.isEmpty ? '-' : cleanText(e.customerName), ttf, PdfColors.grey800), // العميل
           _buildDataCell(dateFormatter.format(e.date), ttf, PdfColors.grey800), // التاريخ
           _buildDataCell('${i + 1}', ttf, PdfColors.grey700), // #
@@ -309,14 +318,14 @@ class PdfService {
               ),
             ),
 
-          // if (fromDate != null || toDate != null)
-          //   pw.Text(
-          //     'الفترة: ${fromDate != null ? dateFormatter.format(fromDate) : "..."} - ${toDate != null ? dateFormatter.format(toDate) : "..."}',
-          //     style: const pw.TextStyle(
-          //       fontSize: 12,
-          //       color: PdfColors.grey700,
-          //     ),
-          //   ),
+          if (fromDate != null || toDate != null)
+            pw.Text(
+              _formatPeriodLabel(fromDate, toDate),
+              style: const pw.TextStyle(
+                fontSize: 10,
+                color: PdfColors.grey700,
+              ),
+            ),
             ],
           ),
 
@@ -330,6 +339,20 @@ class PdfService {
         ],
       ),
     );
+  }
+
+  static String _formatPeriodLabel(DateTime? fromDate, DateTime? toDate) {
+    final dayFormatter = DateFormat('dd/MM/yyyy');
+    if (fromDate != null && toDate != null) {
+      final sameDay = fromDate.year == toDate.year &&
+          fromDate.month == toDate.month &&
+          fromDate.day == toDate.day;
+      if (sameDay) {
+        return 'الفترة: ${dayFormatter.format(fromDate)}';
+      }
+      return 'الفترة: من ${dayFormatter.format(fromDate)} إلى ${dayFormatter.format(toDate)}';
+    }
+    return 'الفترة: ${fromDate != null ? dayFormatter.format(fromDate) : "..."} - ${toDate != null ? dayFormatter.format(toDate) : "..."}';
   }
 
   static pw.Widget _buildFooter(pw.Context context) {

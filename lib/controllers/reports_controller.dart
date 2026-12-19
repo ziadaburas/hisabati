@@ -5,7 +5,7 @@ import '../services/pdf_service.dart';
 import 'dialog_helper.dart';
 import 'entries_controller.dart';
 
-enum ReportType { all, customer, period, customerPeriod }
+enum ReportType { detailed, all, customer, period, customerPeriod }
 
 enum QuickPeriod { today, thisMonth, thisYear, custom }
 
@@ -60,6 +60,7 @@ class ReportsController extends GetxController {
   }
 
   bool get isPeriodFiltered =>
+      reportType.value == ReportType.detailed ||
       reportType.value == ReportType.period ||
       reportType.value == ReportType.customerPeriod;
 
@@ -113,6 +114,7 @@ class ReportsController extends GetxController {
       };
 
   String get reportTitle => switch (reportType.value) {
+        ReportType.detailed => 'تقرير مفصل ($quickPeriodLabel)',
         ReportType.customer => 'عميل محدد',
         ReportType.period => 'فترة محددة ($quickPeriodLabel)',
         ReportType.customerPeriod => 'عميل + فترة ($quickPeriodLabel)',
@@ -132,21 +134,29 @@ class ReportsController extends GetxController {
         return;
       }
 
-      final pdfBytes = await PdfService.generateReport(
-        entries: entries,
-        reportTitle: reportTitle,
-        customerName: (reportType.value == ReportType.customer ||
-                    reportType.value == ReportType.customerPeriod) &&
-                selectedCustomer.value.isNotEmpty
-            ? selectedCustomer.value
-            : null,
-        fromDate: isPeriodFiltered ? fromDate.value : null,
-        toDate: isPeriodFiltered ? toDate.value : null,
-      );
+      final isDetailed = reportType.value == ReportType.detailed;
+      final pdfBytes = isDetailed
+          ? await PdfService.generateDetailedReport(
+              entries: entries,
+              reportTitle: reportTitle,
+              fromDate: fromDate.value,
+              toDate: toDate.value,
+            )
+          : await PdfService.generateReport(
+              entries: entries,
+              reportTitle: reportTitle,
+              customerName: (reportType.value == ReportType.customer ||
+                          reportType.value == ReportType.customerPeriod) &&
+                      selectedCustomer.value.isNotEmpty
+                  ? selectedCustomer.value
+                  : null,
+              fromDate: isPeriodFiltered ? fromDate.value : null,
+              toDate: isPeriodFiltered ? toDate.value : null,
+            );
 
       await Printing.layoutPdf(
         onLayout: (format) => pdfBytes,
-        name: 'تقرير_حساباتي',
+        name: isDetailed ? 'تقرير_مفصل_حساباتي' : 'تقرير_حساباتي',
       );
     } catch (e) {
       showMsgDialog(message: 'فشل توليد التقرير: $e', type: MsgType.error);
@@ -156,10 +166,14 @@ class ReportsController extends GetxController {
 
   void selectReportType(ReportType type) {
     reportType.value = type;
-    if (type == ReportType.period || type == ReportType.customerPeriod) {
+    if (type == ReportType.detailed ||
+        type == ReportType.period ||
+        type == ReportType.customerPeriod) {
       applyQuickPeriod(QuickPeriod.today);
     }
-    if (type == ReportType.all || type == ReportType.period) {
+    if (type == ReportType.detailed ||
+        type == ReportType.all ||
+        type == ReportType.period) {
       selectedCustomer.value = '';
     }
   }

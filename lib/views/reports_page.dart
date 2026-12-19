@@ -81,6 +81,13 @@ class ReportsPage extends StatelessWidget {
 
                     Obx(() => Column(
                           children: [
+                            _buildReportTypeCard(
+                                controller,
+                                ReportType.detailed,
+                                'تقرير مفصل',
+                                Icons.analytics_rounded,
+                                'تفصيل كل طريقة دفع والخرج والصافي',
+                                isDark),
                             _buildReportTypeCard(controller, ReportType.all,
                                 'كل القيود', Icons.receipt_long_rounded,
                                 'تقرير شامل لجميع القيود', isDark),
@@ -106,7 +113,8 @@ class ReportsPage extends StatelessWidget {
                               controller.reportType.value ==
                                   ReportType.customerPeriod;
                       final showDate =
-                          controller.reportType.value == ReportType.period ||
+                          controller.reportType.value == ReportType.detailed ||
+                              controller.reportType.value == ReportType.period ||
                               controller.reportType.value ==
                                   ReportType.customerPeriod;
 
